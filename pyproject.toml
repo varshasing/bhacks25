@@ -1,0 +1,11 @@
+[project]
+name = "launchpad"
+version = "0.1.0"
+description = "launchpad backend"
+
+requires-python = ">=3.12"
+
+dependencies = [
+    "fastapi>=0.104.1",
+    "uvicorn>=0.23.2",
+]
