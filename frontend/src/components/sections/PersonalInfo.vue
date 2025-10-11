@@ -117,6 +117,52 @@ function cancelEdit() {
 }
 </script>
 
+<<<<<<< HEAD
+=======
+<template>
+  <div class="personal-info-card">
+    <h2 class="card-title">Personal Information</h2>
+
+    <div class="grid-container">
+      <div class="form-group">
+        <label for="name">Name</label>
+        <input id="name" v-model="personalInfo.name" placeholder="Full Name" />
+      </div>
+
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input id="email" type="email" v-model="personalInfo.email" placeholder="janedoe@gmail.com" />
+      </div>
+
+      <div class="form-group">
+        <label for="phone">Phone Number</label>
+        <input id="phone" v-model="personalInfo.phone" placeholder="(123) 456-7890" />
+      </div>
+
+      <div class="form-group">
+        <label for="location">Location</label>
+        <input id="location" v-model="personalInfo.location" placeholder="Town/City, State" />
+      </div>
+
+      <div class="form-group">
+        <label for="github">Website Portfolio</label>
+        <input id="github" v-model="personalInfo.github" placeholder="Website Portfolio URL" />
+      </div>
+
+      <div class="form-group">
+        <label for="linkedin">LinkedIn</label>
+        <input id="linkedin" v-model="personalInfo.linkedin" placeholder="LinkedIn URL" />
+      </div>
+    </div>
+
+    <div class="form-group">
+        <label for="link">Additional Link</label>
+        <input id="link" v-model="personalInfo.link" placeholder="Additional URL (e.g., GitHub Profile)" />
+      </div>
+    </div>
+</template>
+
+>>>>>>> 8fca08d (finished education info section)
 <style scoped>
 /*
 |----------------------------------------------------------

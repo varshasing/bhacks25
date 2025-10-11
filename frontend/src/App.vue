@@ -1,4 +1,5 @@
 <script setup>
+<<<<<<< HEAD
 import { ref } from 'vue';
 import BaseSection from './components/BaseSection.vue';
 import PersonalInfo from './components/sections/PersonalInfo.vue';
@@ -143,6 +144,16 @@ function cancelForm() {
         </div>
       </div>
     </div>
+=======
+import PersonalInfo from './components/sections/PersonalInfo.vue'
+import EducationInfo from './components/sections/EducationInfo.vue';
+</script>
+
+<template>
+  <div>
+    <PersonalInfo/>
+    <EducationInfo/>
+>>>>>>> 8fca08d (finished education info section)
   </div>
 </template>
 
