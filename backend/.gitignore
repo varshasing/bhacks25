@@ -1,0 +1,31 @@
+# Dependencies
+# Binaries for dependencies downloaded by go mod
+vendor/
+
+# Executables
+# Binaries built by 'go build'
+*.exe
+*.dll
+*.so
+*.dylib
+# Output from 'go test'
+*.out
+# Compiled executable for your main application (e.g., in cmd/server/)
+# The name will be the last directory name by default (e.g., 'server')
+server 
+backend # common name if built in the root
+
+# IDE/Editor Files
+# Visual Studio Code
+.vscode/
+
+# IntelliJ / GoLand
+.idea/
+
+# macOS files
+.DS_Store
+
+# Temporary files created by the Go toolchain
+# Test caches and build caches
+/testdata/
+*.test
