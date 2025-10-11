@@ -1,0 +1,36 @@
+# -----------------------------------------------------------------------------
+# Ignore compiled files and directories created by Python
+# -----------------------------------------------------------------------------
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution and packaging
+.Python
+build/
+dist/
+wheels/
+*.egg-info/
+*.whl
+*.tar.gz
+
+# -----------------------------------------------------------------------------
+# Virtual environments (Crucial for Python projects!)
+# -----------------------------------------------------------------------------
+
+# Virtual environment directory names
+venv/
+env/
+
+# Specific virtual environment file patterns
+.venv/
+.env/
+/bin/activate
+/Scripts/activate
+
+# Ignore tools that manage multiple environments
+# Commonly used by conda or poetry, or virtualenvwrapper
+.direnv/
+.virtualenvs/
