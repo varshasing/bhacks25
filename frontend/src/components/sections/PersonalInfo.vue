@@ -1,7 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 
-// Base personal info fields (always visible)
+// Base personal info fields
 const personalInfo = ref({
   name: '',
   email: '',
