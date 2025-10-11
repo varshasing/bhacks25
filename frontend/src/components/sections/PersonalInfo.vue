@@ -22,17 +22,17 @@ const personalInfo = ref({
     <div class="grid-container">
       <div class="form-group">
         <label for="name">Name</label>
-        <input id="name" v-model="personalInfo.name" placeholder="Enter your name" />
+        <input id="name" v-model="personalInfo.name" placeholder="Full Name" />
       </div>
 
       <div class="form-group">
         <label for="email">Email</label>
-        <input id="email" type="email" v-model="personalInfo.email" placeholder="Enter your email" />
+        <input id="email" type="email" v-model="personalInfo.email" placeholder="janedoe@gmail.com" />
       </div>
 
       <div class="form-group">
         <label for="phone">Phone Number</label>
-        <input id="phone" v-model="personalInfo.phone" placeholder="Enter your phone number" />
+        <input id="phone" v-model="personalInfo.phone" placeholder="(123) 456-7890" />
       </div>
 
       <div class="form-group">
