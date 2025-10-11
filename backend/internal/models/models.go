@@ -24,6 +24,7 @@ type Section struct {
 // (Experience, Education, Skills, etc.) allowing them to be grouped together.
 type Element interface {
 	GetID() int
+	GetType() string
 }
 
 // InfoElement holds the user's contact and personal links.
@@ -32,8 +33,9 @@ type InfoElement struct {
 	Phone    string `json:"phone"`
 	Email    string `json:"email"`
 	LinkedIn string `json:"linkedin"`
-	GitHub   string `json:"github"`
 	Website  string `json:"website"` // Optional personal website
+	Location string `json:"location"`
+	Link     string `json:"link"` // Optional link to github, etc
 }
 
 // EducationElement holds academic details.
@@ -53,6 +55,10 @@ func (e EducationElement) GetID() int {
 	return e.ID
 }
 
+func (e EducationElement) GetType() string {
+	return "Education"
+}
+
 // ExperienceElement is used for both Work Experience
 type ExperienceElement struct {
 	ID           int      `json:"id"`           // Unique ID within its section
@@ -67,6 +73,10 @@ type ExperienceElement struct {
 
 func (e ExperienceElement) GetID() int {
 	return e.ID
+}
+
+func (e ExperienceElement) GetType() string {
+	return "Experience"
 }
 
 // ProjectElement holds details about personal or academic projects.
@@ -84,6 +94,10 @@ func (e ProjectElement) GetID() int {
 	return e.ID
 }
 
+func (e ProjectElement) GetType() string {
+	return "Project"
+}
+
 // ListElement is a flexible structure for categories of items (e.g., Skills, Awards).
 type ListElement struct {
 	ID           int    `json:"id"`
@@ -94,4 +108,8 @@ type ListElement struct {
 
 func (e ListElement) GetID() int {
 	return e.ID
+}
+
+func (e ListElement) GetType() string {
+	return "List"
 }
