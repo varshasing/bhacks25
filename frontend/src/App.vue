@@ -39,6 +39,10 @@ const newSection = ref({
   descriptions: 'ListElement',
 });
 
+// Job URL for resume ranking
+const jobUrl = ref('');
+const isGeneratingResume = ref(false);
+
 // Options for the Dropdown Selector (Must match the expected BaseSection 'sectionType' prop)
 const sectionOptions = [
   { descriptions: 'ListElement', label: 'Simple List/Skills' },
@@ -204,6 +208,66 @@ function handleSectionDelete(sectionId) {
   console.log(`Section with ID ${sectionId} removed from UI`);
 }
 
+// Function to generate ranked resume
+async function generateRankedResume() {
+  const url = jobUrl.value.trim();
+  
+  if (!url) {
+    alert('Please enter a job URL');
+    return;
+  }
+  
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    alert('Please enter a valid URL (must start with http:// or https://)');
+    return;
+  }
+
+  isGeneratingResume.value = true;
+  
+  try {
+    console.log('[App] Generating ranked resume for job URL:', url);
+    
+    const response = await axios.put('/api/v1/generateResume', {
+      job_url: url
+    });
+    
+    if (response.status === 200) {
+      console.log('[App] Successfully generated ranked resume');
+      
+      // Parse the updated resume data and update the UI
+      const updatedResume = response.data;
+      const parsedData = parseResumeData(updatedResume);
+      
+      // Update personal details
+      personalDetails.value = parsedData.personalDetails;
+      
+      // Update sections with new rankings
+      sections.value = parsedData.sections || [];
+      
+      alert('Resume successfully ranked based on job requirements!');
+    }
+  } catch (error) {
+    console.error('[App] Error generating ranked resume:', error);
+    
+    let errorMessage = 'Failed to generate ranked resume. ';
+    if (error.response) {
+      if (error.response.status === 404) {
+        errorMessage += 'Could not fetch job description from the provided URL.';
+      } else if (error.response.status === 500) {
+        errorMessage += 'Server error occurred while processing the request.';
+      } else {
+        errorMessage += `Error: ${error.response.data?.detail || error.response.statusText}`;
+      }
+    } else {
+      errorMessage += 'Please check your connection and try again.';
+    }
+    
+    alert(errorMessage);
+  } finally {
+    isGeneratingResume.value = false;
+  }
+}
+
 </script>
 
 <template>
@@ -297,7 +361,34 @@ function handleSectionDelete(sectionId) {
         </div>
       </div>
     </div>
+    <!-- Job URL Input Section -->
+      <div class="job-url-section">
+        <h3 class="job-url-title">Optimize Resume for Job</h3>
+        <div class="job-url-input-container">
+          <input
+            v-model="jobUrl"
+            type="url"
+            placeholder="Enter job posting URL (e.g., https://company.com/job)"
+            class="job-url-input"
+            :disabled="isGeneratingResume"
+            @keyup.enter="generateRankedResume"
+          />
+          <button
+            @click="generateRankedResume"
+            :disabled="isGeneratingResume || !jobUrl.trim()"
+            class="generate-button"
+          >
+            <span v-if="isGeneratingResume" class="loading-spinner">⟳</span>
+            {{ isGeneratingResume ? 'Analyzing...' : 'Optimize' }}
+          </button>
+        </div>
+        <p class="job-url-description">
+          Enter a job posting URL to automatically rank and filter your experiences and projects based on relevance to the position.
+        </p>
+      </div>
     </div>
+
+    
 
     <div class="right-panel">
       <div class="preview-header">
@@ -601,6 +692,91 @@ label {
   background-color: #bd2130;
 }
 
+/* Job URL Section Styles */
+.job-url-section {
+  background-color: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 25px;
+}
+
+.job-url-title {
+  margin: 0 0 15px 0;
+  color: #343a40;
+  font-size: 1.1em;
+  font-weight: 600;
+}
+
+.job-url-input-container {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.job-url-input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  font-size: 0.95em;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.job-url-input:focus {
+  border-color: #6c757d;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(108, 117, 125, 0.25);
+}
+
+.job-url-input:disabled {
+  background-color: #e9ecef;
+  opacity: 0.7;
+}
+
+.generate-button {
+  background-color: #28a745;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 4px;
+  font-size: 0.95em;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.generate-button:hover:not(:disabled) {
+  background-color: #218838;
+}
+
+.generate-button:disabled {
+  background-color: #6c757d;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.loading-spinner {
+  display: inline-block;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.job-url-description {
+  margin: 0;
+  font-size: 0.85em;
+  color: #6c757d;
+  line-height: 1.4;
+}
+
 /*
 |----------------------------------------------------------
 | RESPONSIVE DESIGN
@@ -635,6 +811,15 @@ label {
   .left-panel,
   .right-panel {
     padding: 20px;
+  }
+
+  .job-url-input-container {
+    flex-direction: column;
+  }
+
+  .generate-button {
+    width: 100%;
+    justify-content: center;
   }
 }
 </style>

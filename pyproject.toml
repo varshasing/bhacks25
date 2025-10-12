@@ -6,6 +6,11 @@ description = "launchpad backend"
 requires-python = ">=3.12"
 
 dependencies = [
+    "bs4>=0.0.2",
+    "dotenv>=0.9.9",
     "fastapi>=0.104.1",
+    "google>=3.0.0",
+    "google-genai>=1.43.0",
+    "requests>=2.32.5",
     "uvicorn>=0.23.2",
 ]

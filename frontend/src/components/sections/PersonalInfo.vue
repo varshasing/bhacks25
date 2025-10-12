@@ -50,7 +50,7 @@
           <button type="button" class="btn btn-cancel" @click="cancelEdit">Cancel</button>
           <button type="submit" class="btn btn-submit" :disabled="isSubmitting">
             <span v-if="isSubmitting" class="loading-spinner"></span>
-            Save & Display
+            Save
           </button>
         </div>
         <div v-if="submitError" class="error-message">{{ submitError }}</div>

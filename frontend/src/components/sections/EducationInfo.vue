@@ -114,7 +114,7 @@
           Cancel
         </button>
         <button type="submit" class="btn btn-submit" :disabled="isUpdating">
-          {{ isUpdating ? 'Saving...' : 'Save & Display' }}
+          {{ isUpdating ? 'Saving...' : 'Save' }}
         </button>
       </div>
 

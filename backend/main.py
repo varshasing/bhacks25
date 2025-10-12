@@ -139,7 +139,7 @@ def generate_ranked_resume(payload: GenerateResumeRequest):
     job_url = payload.job_url
 
     # use this when testing functionality without manually entering resume
-    populate_canned_resume()
+    # populate_canned_resume()
 
     # 1. Scrape job description
     try:
