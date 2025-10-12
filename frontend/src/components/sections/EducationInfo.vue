@@ -24,24 +24,39 @@
             <!-- Required Fields -->
             <div class="input-group">
               <label>School or Institution Name <span class="required">*</span></label>
-              <input type="text" v-model="element.school" placeholder="e.g., Boston University" class="form-input"
+              <input type="text" 
+                :value="element.school" 
+                @input="updateEducationField(element, 'school', $event.target.value)"
+                placeholder="e.g., Boston University" 
+                class="form-input"
                 required />
             </div>
 
             <div class="input-group">
               <label>Degree <span class="required">*</span></label>
-              <input type="text" v-model="element.degree" placeholder="e.g., B.S. in Computer Science"
+              <input type="text" 
+                :value="element.degree"
+                @input="updateEducationField(element, 'degree', $event.target.value)"
+                placeholder="e.g., B.S. in Computer Science"
                 class="form-input" required />
             </div>
 
             <div class="input-row three-cols">
               <div class="input-group">
                 <label>GPA</label>
-                <input type="text" v-model="element.gpa" placeholder="e.g., 3.8/4.0" class="form-input" />
+                <input type="text" 
+                  :value="element.gpa"
+                  @input="updateEducationField(element, 'gpa', $event.target.value)"
+                  placeholder="e.g., 3.8/4.0" 
+                  class="form-input" />
               </div>
               <div class="input-group">
                 <label>Location <span class="required">*</span></label>
-                <input type="text" v-model="element.location" placeholder="e.g., Boston, MA" class="form-input"
+                <input type="text" 
+                  :value="element.location"
+                  @input="updateEducationField(element, 'location', $event.target.value)"
+                  placeholder="e.g., Boston, MA" 
+                  class="form-input"
                   required />
               </div>
               <div class="grid-spacer"></div>
@@ -50,16 +65,26 @@
             <div class="input-row three-cols">
               <div class="input-group">
                 <label>Start Date <span class="required">*</span></label>
-                <input type="text" v-model="element.startDate" placeholder="e.g., 2015" class="form-input" required />
+                <input type="text" 
+                  :value="element.startDate"
+                  @input="updateEducationField(element, 'startDate', $event.target.value)"
+                  placeholder="e.g., 2015" 
+                  class="form-input" required />
               </div>
               <div class="input-group">
                 <label>End Date <span class="required">*</span></label>
-                <input type="text" v-model="element.endDate" placeholder="e.g., 2019" class="form-input"
+                <input type="text" 
+                  :value="element.endDate"
+                  @input="updateEducationField(element, 'endDate', $event.target.value)"
+                  placeholder="e.g., 2019" 
+                  class="form-input"
                   :disabled="element.currentlyStudying" required />
               </div>
               <div class="input-group checkbox-group">
                 <label class="checkbox-label">
-                  <input type="checkbox" v-model="element.currentlyStudying">
+                  <input type="checkbox" 
+                    :checked="element.currentlyStudying"
+                    @change="updateEducationField(element, 'currentlyStudying', $event.target.checked)">
                   Currently Studying
                 </label>
               </div>
@@ -68,7 +93,9 @@
             <!-- Optional Field -->
             <div class="input-group">
               <label>Relevant Classes</label>
-              <textarea v-model="element.classes"
+              <textarea 
+                :value="element.classes"
+                @input="updateEducationField(element, 'classes', $event.target.value)"
                 placeholder="e.g., Data Structures, Algorithms, Web Development, Machine Learning"
                 class="form-input text-area" rows="3"></textarea>
               <small class="form-text text-muted">List your relevant courses, separated by commas</small>
@@ -156,6 +183,14 @@ const props = defineProps({
 
 // Define emits
 const emit = defineEmits(['update:modelValue', 'add', 'edit', 'delete']);
+
+// Function to handle real-time updates for live preview
+function updateEducationField(element, field, value) {
+  element[field] = value;
+  // Create a new array to trigger reactivity
+  const updatedItems = [...props.modelValue];
+  emit('update:modelValue', updatedItems);
+}
 
 // Local copy of education items
 const localEducationItems = ref([]);

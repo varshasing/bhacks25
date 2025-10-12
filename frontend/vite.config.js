@@ -17,21 +17,11 @@ export default defineConfig({
     },
   },
   server: {
-    // ⚠️ Remove or set cors: true. It doesn't solve your API CORS issue.
-    // cors: false,
-
-    // ✅ ADD the proxy configuration here:
     proxy: {
-      // 1. When your Vue app makes a request to /api/...
       '/api': {
-        // 2. Vite will forward the request to this target address
-        target: 'http://localhost:8000', // Replace with your backend server address
-
-        // 3. This option tells the proxy to rewrite the host header to match the target
+        target: 'http://localhost:8000',
         changeOrigin: true,
-
-        // OPTIONAL: If your backend endpoint doesn't include /api, you can rewrite the path:
-        // rewrite: (path) => path.replace(/^\/api/, ''),
+        secure: false,
       },
     },
   },

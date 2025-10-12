@@ -39,6 +39,9 @@ class ListElement(ElementBase):
     categoryName: str
     items: str # Single string for comma-separated items
 
+class LaTeXRequest(BaseModel):
+    latex_code: str = Field(..., title="LaTeX Code", description="The LaTeX source code to compile")
+
 Element = Union[
     EducationElement, 
     ExperienceElement, 

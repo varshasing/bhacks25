@@ -1,10 +1,11 @@
 <script setup>
 import { ref, onMounted } from 'vue';
+import axios from 'axios';
 import BaseSection from './components/BaseSection.vue';
 import PersonalInfo from './components/sections/PersonalInfo.vue';
 import EducationInfo from './components/sections/EducationInfo.vue';
-import { parseResumeData, validateAndFixSections, findOrCreateEducationSection } from './utils/resumeParser.js';
-import axios from 'axios';
+import ResumePreview from './components/ResumePreview.vue';
+import { parseResumeData } from './utils/resumeParser.js';
 
 // Initialize state
 const personalDetails = ref({
@@ -18,6 +19,7 @@ const personalDetails = ref({
   inUse: true
 });
 
+const educationItems = ref([]);
 const sections = ref([]);
 const isFormOpen = ref(false);
 
@@ -34,23 +36,33 @@ const sectionOptions = [
   { descriptions: 'EducationElement', label: 'Education' }
 ];
 
-// Function to load and parse resume data from API - improved ID handling
+// Helper function to get empty personal details
+function getEmptyPersonalDetails() {
+  return {
+    name: '',
+    phone: '',
+    email: '',
+    location: '',
+    linkedin: '',
+    website: '',
+    link: '',
+    inUse: true
+  };
+}
+
+// Function to load and parse resume data from API
 async function loadResumeData() {
   try {
     console.log('[App] Fetching resume data from API...');
     const response = await axios.get('/api/v1/resume');
     const apiResponse = response.data;
 
-    // Log raw response to help debug ID issues
     console.log('[App] Raw API Response Object:', apiResponse);
 
-    if (apiResponse?.sections) {
-      console.log('[App] Section IDs from API:', Object.keys(apiResponse.sections));
-    }
-
     // Handle empty response
-    if (!apiResponse) {
+    if (!apiResponse || !apiResponse.sections) {
       personalDetails.value = getEmptyPersonalDetails();
+      educationItems.value = [];
       sections.value = [];
       return;
     }
@@ -61,94 +73,44 @@ async function loadResumeData() {
     // Update personal details
     personalDetails.value = parsedData.personalDetails;
 
-    // Process all sections - ensure IDs are valid and types are correct
-    let processedSections = validateAndFixSections(parsedData.sections);
+    // Extract education items
+    educationItems.value = parsedData.educationItems || [];
 
-    // Find or create education section
-    findOrCreateEducationSection(processedSections);
+    // Update sections (excluding education since it's handled separately)
+    sections.value = parsedData.sections || [];
 
-    // Log section information for debugging
-    processedSections.forEach(section => {
-      console.log(`[App] Section "${section.name}" (${section.sectionType}) - ID: ${section.id}`);
-    });
-
-    // Update sections state
-    sections.value = processedSections;
+    console.log('[App] Loaded data successfully');
 
   } catch (error) {
     console.error('[App] Error loading resume data:', error);
     personalDetails.value = getEmptyPersonalDetails();
+    educationItems.value = [];
     sections.value = [];
   }
 }
 
-// Function to explicitly create missing default sections
-function ensureDefaultSections() {
-  const defaultSections = [
-    { name: 'Education', type: 'EducationElement' },
-    { name: 'Work Experience', type: 'ExperienceElement' },
-    { name: 'Projects', type: 'ExperienceElement' },
-    { name: 'Skills', type: 'ListElement' }
-  ];
-
-  // Check for each default section type
-  for (const defaultSection of defaultSections) {
-    const sectionExists = sections.value.some(section =>
-      section.name.toLowerCase() === defaultSection.name.toLowerCase() ||
-      (section.name.toLowerCase().includes(defaultSection.name.toLowerCase()) &&
-       section.sectionType === defaultSection.type)
-    );
-
-    if (!sectionExists) {
-      console.log(`[App] Creating missing default section: ${defaultSection.name}`);
-
-      // Create via API
-      createSectionViaApi(defaultSection.name, defaultSection.type);
-    }
-  }
-}
-
-// Helper to create section via API
-async function createSectionViaApi(name, sectionType) {
-  try {
-    const sectionData = {
-      name: name,
-      inUse: true,
-      elements: {}
-    };
-
-    const response = await axios.post('/api/v1/section', sectionData);
-    const newSection = response.data;
-
-    // Add to UI with the proper type
-    sections.value.push({
-      id: newSection.id,
-      name: newSection.name,
-      sectionType: sectionType,
-      inUse: true,
-      elements: []
-    });
-
-    console.log(`[App] Created ${name} section with ID: ${newSection.id}`);
-  } catch (error) {
-    console.error(`[App] Failed to create ${name} section:`, error);
-  }
-}
-
-// Enhanced onMounted to ensure default sections exist
+// Mount hook
 onMounted(async () => {
   await loadResumeData();
-
-  // After loading data, ensure we have default sections
-  setTimeout(() => {
-    ensureDefaultSections();
-  }, 500); // Small delay to ensure data is loaded first
 });
 
 // Event handlers for personal info
 function handlePersonalInfoUpdate(updatedInfo) {
   console.log('Personal info updated:', updatedInfo);
   // Updates happen automatically via v-model
+}
+
+// Education event handlers
+function handleEducationAdd(newItem) {
+  educationItems.value.push(newItem);
+}
+
+function handleEducationEdit(index, updatedItem) {
+  educationItems.value[index] = updatedItem;
+}
+
+function handleEducationDelete(index) {
+  educationItems.value.splice(index, 1);
 }
 
 // Section form handlers
@@ -205,6 +167,32 @@ function cancelForm() {
   isFormOpen.value = false;
 }
 
+// Clear resume function
+async function clearResume() {
+  if (!confirm('Are you sure you want to clear all resume data? This action cannot be undone.')) {
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/v1/resume', {
+      method: 'DELETE'
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to clear resume: ${response.status}`);
+    }
+
+    console.log('Resume cleared successfully');
+    
+    // Reload the resume data to reflect the cleared state
+    await loadResumeData();
+    
+  } catch (error) {
+    console.error('Error clearing resume:', error);
+    alert('Failed to clear resume. Please try again.');
+  }
+}
+
 // Function to handle section deletion
 function handleSectionDelete(sectionId) {
   // Remove the deleted section from the sections array
@@ -212,38 +200,32 @@ function handleSectionDelete(sectionId) {
   console.log(`Section with ID ${sectionId} removed from UI`);
 }
 
-// Function to handle education updates with improved logging
-function handleEducationUpdate(sectionId, updatedElements) {
-  console.log(`[App] Updating education elements for section ${sectionId}:`, updatedElements);
 
-  // Find the section
-  const sectionIndex = sections.value.findIndex(s => s.id === sectionId);
-
-  if (sectionIndex !== -1) {
-    console.log(`[App] Found education section at index ${sectionIndex}`);
-
-    // Update the elements while keeping other section properties
-    sections.value[sectionIndex] = {
-      ...sections.value[sectionIndex],
-      elements: [...updatedElements] // Create new array reference
-    };
-
-    // Force Vue reactivity by creating a new array reference for sections
-    sections.value = [...sections.value];
-
-    console.log('[App] Updated education section:', sections.value[sectionIndex]);
-  } else {
-    console.error(`[App] Could not find education section with ID ${sectionId}`);
-  }
-}
 </script>
 
 <template>
-  <div class="page-container">
-    <div class="sections-list-wrapper">
+  <div class="app-container">
+    <div class="left-panel">
+      <!-- Header with actions -->
+      <div class="panel-header">
+        <h2>Resume Builder</h2>
+        <button 
+          @click="clearResume" 
+          class="clear-button"
+          title="Clear all resume data"
+        >
+          Clear Resume
+        </button>
+      </div>
+      
+      <div class="sections-list-wrapper">
       <!-- Personal Info Component -->
       <PersonalInfo v-model="personalDetails" title="Personal Information"
         @update:modelValue="handlePersonalInfoUpdate" />
+
+      <!-- Education Component with fixed configuration -->
+      <EducationInfo v-model="educationItems" sectionName="Education" itemName="Education" :startInEditMode="true"
+        :requireLocation="true" @add="handleEducationAdd" @edit="handleEducationEdit" @delete="handleEducationDelete" />
 
       <!-- Other Sections -->
       <template v-if="sections.length === 0">
@@ -264,19 +246,8 @@ function handleEducationUpdate(sectionId, updatedElements) {
         </div>
 
         <div v-for="section in sections" :key="section.id" class="section-wrapper">
-          <!-- Education Section -->
-          <div v-if="section.sectionType === 'EducationElement'" class="education-container">
-            <EducationInfo
-              :sectionName="section.name"
-              :sectionId="section.id"
-              :modelValue="section.elements"
-              @update:modelValue="updatedElements => handleEducationUpdate(section.id, updatedElements)"
-            />
-          </div>
-
-          <!-- Standard BaseSection for other types -->
+          <!-- Standard BaseSection for all section types -->
           <BaseSection
-            v-else
             :name="section.name"
             :sectionType="section.sectionType"
             :elements="section.elements"
@@ -327,6 +298,19 @@ function handleEducationUpdate(sectionId, updatedElements) {
         </div>
       </div>
     </div>
+    </div>
+    
+    <div class="right-panel">
+      <div class="preview-header">
+        <h2>Live Preview</h2>
+        <p>Jake's Resume Template</p>
+      </div>
+      <ResumePreview 
+        :personalDetails="personalDetails" 
+        :educationItems="educationItems" 
+        :sections="sections" 
+      />
+    </div>
   </div>
 </template>
 
@@ -336,14 +320,56 @@ function handleEducationUpdate(sectionId, updatedElements) {
 | GENERAL STYLES (MONOCHROMATIC/CLEAN UI)
 |----------------------------------------------------------
 */
-.page-container {
+.app-container {
+  display: flex;
+  min-height: 100vh;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  max-width: 800px;
-  margin: 40px auto;
-  padding: 30px;
+  gap: 20px;
+  padding: 20px;
+  background-color: #f5f5f5;
+}
+
+.left-panel {
+  flex: 1;
+  max-width: 600px;
   background-color: #ffffff;
   border-radius: 12px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+  padding: 30px;
+  height: max-content;
+}
+
+.right-panel {
+  flex: 1;
+  max-width: 650px;
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+  padding: 20px;
+  position: sticky;
+  top: 20px;
+  height: max-content;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.preview-header {
+  text-align: center;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e9ecef;
+  padding-bottom: 15px;
+}
+
+.preview-header h2 {
+  margin: 0;
+  color: #343a40;
+  font-size: 1.5em;
+}
+
+.preview-header p {
+  margin: 5px 0 0 0;
+  color: #6c757d;
+  font-size: 0.9em;
 }
 
 h1 {
@@ -534,27 +560,59 @@ label {
   background-color: #495057;
 }
 
-.education-container {
-  /* Optional styling for education section wrapper */
+/* Panel Header Styles */
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  border-bottom: 1px solid #e0e0e0;
+  margin-bottom: 1rem;
 }
 
-.debug-info {
-  background-color: #f8f9fa;
-  border: 1px dashed #adb5bd;
-  color: #6c757d;
-  font-family: monospace;
-  font-size: 0.8em;
-  padding: 8px;
-  margin-bottom: 10px;
+.panel-header h2 {
+  margin: 0;
+  color: #333;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.clear-button {
+  background-color: #dc3545;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
   border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: background-color 0.2s ease;
 }
 
-.section-debug {
-  background-color: #f8f9fa;
-  border: 1px solid #ddd;
-  padding: 10px;
-  margin-bottom: 15px;
-  font-family: monospace;
-  font-size: 12px;
+.clear-button:hover {
+  background-color: #c82333;
+}
+
+.clear-button:active {
+  background-color: #bd2130;
+}
+
+/*
+|----------------------------------------------------------
+| RESPONSIVE DESIGN
+|----------------------------------------------------------
+*/
+@media (max-width: 1200px) {
+  .app-container {
+    flex-direction: column;
+  }
+  
+  .right-panel {
+    position: static;
+    max-height: none;
+    height: auto;
+  }
+}
+
+@media (max-width: 768px) {
 }
 </style>
