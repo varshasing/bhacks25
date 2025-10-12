@@ -1,7 +1,21 @@
 <template>
-  <div class="education-section">
-    <BaseSection :name="sectionName" :elements="modelValue" :allowAdd="true" :addButtonText="`Add ${itemName}`"
-      @add="addEducation">
+  <div class="education-section" :data-education-section-id="props.sectionId">
+    <!-- Debug info panel (hidden in production) -->
+    <div v-if="false" class="debug-panel">
+      <div><strong>Section ID:</strong> {{ props.sectionId || 'MISSING' }}</div>
+      <div><strong>Items count:</strong> {{ localEducationItems.length }}</div>
+      <div v-if="debugInfo.lastError"><strong>Last error:</strong> {{ JSON.stringify(debugInfo.lastError) }}</div>
+      <button @click="verifySectionId" class="debug-btn">Verify ID</button>
+    </div>
+
+    <BaseSection
+      :name="sectionName"
+      :elements="localEducationItems"
+      :allowAdd="true"
+      :addButtonText="`Add ${itemName}`"
+      :id="sectionId"
+      @add="addEducation"
+    >
       <template #element="{ element, index }">
         <div class="education-item-card">
           <form v-if="element.isEditing" @submit.prevent="handleSubmit(element)" class="input-form-container">
@@ -10,24 +24,39 @@
             <!-- Required Fields -->
             <div class="input-group">
               <label>School or Institution Name <span class="required">*</span></label>
-              <input type="text" v-model="element.school" placeholder="e.g., Boston University" class="form-input"
+              <input type="text" 
+                :value="element.school" 
+                @input="updateEducationField(element, 'school', $event.target.value)"
+                placeholder="e.g., Boston University" 
+                class="form-input"
                 required />
             </div>
 
             <div class="input-group">
               <label>Degree <span class="required">*</span></label>
-              <input type="text" v-model="element.degree" placeholder="e.g., B.S. in Computer Science"
+              <input type="text" 
+                :value="element.degree"
+                @input="updateEducationField(element, 'degree', $event.target.value)"
+                placeholder="e.g., B.S. in Computer Science"
                 class="form-input" required />
             </div>
 
             <div class="input-row three-cols">
               <div class="input-group">
                 <label>GPA</label>
-                <input type="text" v-model="element.gpa" placeholder="e.g., 3.8/4.0" class="form-input" />
+                <input type="text" 
+                  :value="element.gpa"
+                  @input="updateEducationField(element, 'gpa', $event.target.value)"
+                  placeholder="e.g., 3.8/4.0" 
+                  class="form-input" />
               </div>
               <div class="input-group">
                 <label>Location <span class="required">*</span></label>
-                <input type="text" v-model="element.location" placeholder="e.g., Boston, MA" class="form-input"
+                <input type="text" 
+                  :value="element.location"
+                  @input="updateEducationField(element, 'location', $event.target.value)"
+                  placeholder="e.g., Boston, MA" 
+                  class="form-input"
                   required />
               </div>
               <div class="grid-spacer"></div>
@@ -36,16 +65,26 @@
             <div class="input-row three-cols">
               <div class="input-group">
                 <label>Start Date <span class="required">*</span></label>
-                <input type="text" v-model="element.startDate" placeholder="e.g., 2015" class="form-input" required />
+                <input type="text" 
+                  :value="element.startDate"
+                  @input="updateEducationField(element, 'startDate', $event.target.value)"
+                  placeholder="e.g., 2015" 
+                  class="form-input" required />
               </div>
               <div class="input-group">
                 <label>End Date <span class="required">*</span></label>
-                <input type="text" v-model="element.endDate" placeholder="e.g., 2019" class="form-input"
+                <input type="text" 
+                  :value="element.endDate"
+                  @input="updateEducationField(element, 'endDate', $event.target.value)"
+                  placeholder="e.g., 2019" 
+                  class="form-input"
                   :disabled="element.currentlyStudying" required />
               </div>
               <div class="input-group checkbox-group">
                 <label class="checkbox-label">
-                  <input type="checkbox" v-model="element.currentlyStudying">
+                  <input type="checkbox" 
+                    :checked="element.currentlyStudying"
+                    @change="updateEducationField(element, 'currentlyStudying', $event.target.checked)">
                   Currently Studying
                 </label>
               </div>
@@ -54,7 +93,9 @@
             <!-- Optional Field -->
             <div class="input-group">
               <label>Relevant Classes</label>
-              <textarea v-model="element.classes"
+              <textarea 
+                :value="element.classes"
+                @input="updateEducationField(element, 'classes', $event.target.value)"
                 placeholder="e.g., Data Structures, Algorithms, Web Development, Machine Learning"
                 class="form-input text-area" rows="3"></textarea>
               <small class="form-text text-muted">List your relevant courses, separated by commas</small>
@@ -108,8 +149,9 @@
 </template>
 
 <script setup>
-import { defineProps, defineEmits } from 'vue';
+import { defineProps, defineEmits, watch, ref, onMounted } from 'vue';
 import BaseSection from '../BaseSection.vue';
+import axios from 'axios';
 
 // Define props
 const props = defineProps({
@@ -120,6 +162,10 @@ const props = defineProps({
   sectionName: {
     type: String,
     default: 'Education'
+  },
+  sectionId: {
+    type: String,
+    required: true
   },
   itemName: {
     type: String,
@@ -138,34 +184,145 @@ const props = defineProps({
 // Define emits
 const emit = defineEmits(['update:modelValue', 'add', 'edit', 'delete']);
 
-// Function to create a new education item
-function addEducation() {
-  const newItem = {
-    id: Date.now().toString(),
-    school: '',
-    degree: '',
-    gpa: '',
-    location: '',
-    startDate: '',
-    endDate: '',
-    currentlyStudying: false,
-    classes: '',
-    inUse: true,
-    isEditing: true,
-    type: 'Education' // Add type for consistency with API format
-  };
-
-  const updatedItems = [...props.modelValue, newItem];
+// Function to handle real-time updates for live preview
+function updateEducationField(element, field, value) {
+  element[field] = value;
+  // Create a new array to trigger reactivity
+  const updatedItems = [...props.modelValue];
   emit('update:modelValue', updatedItems);
-  emit('add', newItem);
+}
+
+// Local copy of education items
+const localEducationItems = ref([]);
+
+// Debug info with improved error capturing
+const debugInfo = ref({
+  sectionIdFromProps: props.sectionId,
+  componentMounted: false,
+  lastError: null,
+  apiResponses: []
+});
+
+// Initialize local items from props
+watch(() => props.modelValue, (newValue) => {
+  console.log('[EducationInfo] modelValue changed:', newValue);
+  localEducationItems.value = [...newValue];
+}, { immediate: true, deep: true });
+
+// Function to create a new education item - with improved error handling
+async function addEducation() {
+  try {
+    const sectionId = props.sectionId;
+    console.log(`[EducationInfo] Creating education element in section: ${sectionId}`);
+
+    // Validate section ID more rigorously
+    if (!sectionId || sectionId === 'undefined' || sectionId === 'null') {
+      const errorMsg = `Cannot create education element: Invalid Section ID (${sectionId})`;
+      console.error(errorMsg);
+      debugInfo.value.lastError = errorMsg;
+
+      // Show error with more details
+      alert(`Error: Cannot create education element because the section ID is invalid (${sectionId}).`);
+      return;
+    }
+
+    // Create the API data
+    const apiData = {
+      type: 'Education',
+      school: '',
+      degree: '',
+      location: '',
+      start_date: '',
+      end_date: '',
+      gpa: '',
+      classes: '',
+      inUse: true
+    };
+
+    // Log API request details
+    console.log(`[EducationInfo] API Request URL: /api/v1/section/${sectionId}/element`);
+    console.log('[EducationInfo] Request payload:', JSON.stringify(apiData, null, 2));
+
+    let response;
+    try {
+      response = await axios.post(`/api/v1/section/${sectionId}/element`, apiData);
+
+      // Store API response for debugging
+      debugInfo.value.apiResponses.push({
+        type: 'POST success',
+        timestamp: new Date().toISOString(),
+        data: response.data
+      });
+
+      console.log('[EducationInfo] API Response:', response.data);
+    } catch (apiError) {
+      // Enhanced API error handling with full details
+      const errorDetail = {
+        message: apiError.message,
+        status: apiError.response?.status,
+        statusText: apiError.response?.statusText,
+        data: apiError.response?.data,
+        url: apiError.config?.url
+      };
+
+      console.error('[EducationInfo] API error creating education element:', errorDetail);
+      debugInfo.value.lastError = errorDetail;
+
+      // Show more helpful error message
+      alert(`Failed to create education element: ${apiError.message}. Check the console for details.`);
+      return;
+    }
+
+    const newElementFromApi = response.data;
+
+    // Additional validation for API response
+    if (!newElementFromApi || !newElementFromApi.id) {
+      console.error('[EducationInfo] API response missing element data or ID:', newElementFromApi);
+      alert('Error: API response missing element data. Check the console for details.');
+      return;
+    }
+
+    // Format the API response to match our component format
+    const formattedItem = {
+      id: newElementFromApi.id,
+      school: newElementFromApi.school || '',
+      degree: newElementFromApi.degree || '',
+      gpa: newElementFromApi.gpa || '',
+      location: newElementFromApi.location || '',
+      startDate: newElementFromApi.start_date || '',
+      endDate: newElementFromApi.end_date || '',
+      currentlyStudying: false,
+      classes: newElementFromApi.classes || '',
+      inUse: true,
+      isEditing: true,
+      type: 'Education',
+      sectionId: sectionId  // Store the section ID with the element
+    };
+
+    // Add to local items
+    const updatedItems = [...localEducationItems.value, formattedItem];
+    localEducationItems.value = updatedItems;
+
+    // Emit update
+    emit('update:modelValue', updatedItems);
+    emit('add', formattedItem);
+
+    console.log('[EducationInfo] Added education item:', formattedItem);
+    console.log('[EducationInfo] Updated education items:', updatedItems);
+
+  } catch (error) {
+    console.error('[EducationInfo] Fatal error creating education element:', error);
+    debugInfo.value.lastError = error.toString();
+    alert('Failed to create education element due to an unexpected error. Check the console for details.');
+  }
 }
 
 // Function to handle form submission
-function handleSubmit(item) {
-  // Validate required fields
+async function handleSubmit(item) {
+  // Validation
   if (!item.school || !item.degree || !item.startDate ||
-    (!item.currentlyStudying && !item.endDate) ||
-    (props.requireLocation && !item.location)) {
+      (!item.currentlyStudying && !item.endDate) ||
+      (props.requireLocation && !item.location)) {
 
     const missingFields = [];
     if (!item.school) missingFields.push('School');
@@ -178,17 +335,67 @@ function handleSubmit(item) {
     return;
   }
 
-  // Create a new copy with isEditing set to false
-  const updatedItem = { ...item, isEditing: false };
+  try {
+    // Set end date based on currentlyStudying
+    const endDate = item.currentlyStudying ? 'Present' : item.endDate;
 
-  // Find and replace the item in the array
-  const updatedItems = props.modelValue.map(el =>
-    el.id === updatedItem.id ? updatedItem : el
-  );
+    // Create API-ready data
+    const apiData = {
+      id: item.id,
+      type: 'Education',
+      school: item.school,
+      degree: item.degree,
+      location: item.location,
+      start_date: item.startDate,
+      end_date: endDate,
+      gpa: item.gpa || '',
+      classes: item.classes || '',
+      inUse: item.inUse
+    };
 
-  // Emit the updated array and the edited item
-  emit('update:modelValue', updatedItems);
-  emit('edit', updatedItem);
+    // Make API call
+    if (props.sectionId && item.id) {
+      try {
+        console.log(`API Request: PUT /api/v1/section/${props.sectionId}/element/${item.id}`);
+        console.log('Request data:', apiData);
+
+        const response = await axios.put(
+          `/api/v1/section/${props.sectionId}/element/${item.id}`,
+          apiData
+        );
+
+        console.log('API Response:', response.data);
+      } catch (apiError) {
+        console.error('API error updating education element:', apiError);
+        throw apiError;
+      }
+    }
+
+    // Create updated item (turn off editing mode)
+    const updatedItem = {
+      ...item,
+      isEditing: false,
+      endDate: endDate
+    };
+
+    // Update local items
+    const updatedItems = localEducationItems.value.map(el =>
+      el.id === updatedItem.id ? updatedItem : el
+    );
+
+    localEducationItems.value = updatedItems;
+
+    // Emit update
+    emit('update:modelValue', updatedItems);
+    emit('edit', updatedItem);
+
+    console.log('Saved education item:', updatedItem);
+    console.log('Updated education items:', updatedItems);
+
+  } catch (error) {
+    console.error('Error saving education element:', error);
+    alert('Failed to save education element. Please try again.');
+  }
 }
 
 // Function to cancel editing
@@ -200,19 +407,83 @@ function cancelEdit(item, index) {
   }
 
   // Otherwise just turn off editing mode
-  const updatedItems = [...props.modelValue];
+  const updatedItems = [...localEducationItems.value];
   updatedItems[index] = { ...updatedItems[index], isEditing: false };
+  localEducationItems.value = updatedItems;
   emit('update:modelValue', updatedItems);
 }
 
 // Function to delete an education item
-function handleDelete(id, index) {
-  if (confirm('Are you sure you want to delete this education item?')) {
-    const updatedItems = props.modelValue.filter((_, i) => i !== index);
+async function handleDelete(id, index) {
+  if (!confirm('Are you sure you want to delete this education item?')) {
+    return;
+  }
+
+  try {
+    // Make API call
+    if (props.sectionId && id) {
+      try {
+        console.log(`API Request: DELETE /api/v1/section/${props.sectionId}/element/${id}`);
+        await axios.delete(`/api/v1/section/${props.sectionId}/element/${id}`);
+        console.log('Education element deleted via API');
+      } catch (apiError) {
+        console.error('API error deleting education element:', apiError);
+        // Continue with local deletion even if API fails
+      }
+    }
+
+    // Update local items
+    const updatedItems = localEducationItems.value.filter((_, i) => i !== index);
+    localEducationItems.value = updatedItems;
+
+    // Emit update
     emit('update:modelValue', updatedItems);
     emit('delete', id);
+
+    console.log(`Deleted education item: ${id}`);
+    console.log('Updated education items:', updatedItems);
+
+  } catch (error) {
+    console.error('Error deleting education element:', error);
+    alert('Failed to delete education element. Please try again.');
   }
 }
+
+// Enhanced section ID verification on mount
+onMounted(() => {
+  debugInfo.value.componentMounted = true;
+  console.log(`[EducationInfo] Component mounted with sectionId: ${props.sectionId}`);
+
+  // Additional validation for the section ID
+  if (!props.sectionId) {
+    console.error('[EducationInfo] ERROR: No sectionId provided to EducationInfo component');
+    debugInfo.value.lastError = 'No section ID provided';
+  } else if (props.sectionId === 'undefined' || props.sectionId === 'null') {
+    console.error(`[EducationInfo] ERROR: Invalid sectionId provided: ${props.sectionId}`);
+    debugInfo.value.lastError = `Invalid section ID: ${props.sectionId}`;
+  }
+});
+
+// Add a function to verify section ID
+function verifySectionId() {
+  const sectionId = props.sectionId;
+  console.log(`[EducationInfo] Verifying section ID: ${sectionId}`);
+
+  if (!sectionId) {
+    return { valid: false, reason: 'Section ID is missing' };
+  }
+
+  return { valid: true, id: sectionId };
+}
+
+// Debugging function to log modelValue changes
+function logItems() {
+  console.log('Current education items:', localEducationItems.value);
+  console.log('modelValue prop:', props.modelValue);
+}
+
+// Call initially and whenever items change
+watch(localEducationItems, logItems, { immediate: true, deep: true });
 </script>
 
 <style scoped>
@@ -466,29 +737,6 @@ label {
   margin: 0;
 }
 
-.location {
-  color: #6c757d;
-  font-size: 0.9em;
-}
-
-.gpa-info {
-  font-size: 0.9em;
-  color: #495057;
-  margin-top: 5px;
-}
-
-.text-area {
-  resize: vertical;
-  min-height: 80px;
-}
-
-.form-text {
-  display: block;
-  margin-top: 5px;
-  font-size: 0.8em;
-  color: #6c757d;
-}
-
 .classes-info {
   margin-top: 10px;
   font-size: 0.9em;
@@ -503,5 +751,30 @@ label {
 .classes-content {
   color: #6c757d;
   line-height: 1.4;
+}
+
+/* Debug panel styling */
+.debug-panel {
+  border: 1px solid #f8d7da;
+  background-color: #fff3f3;
+  padding: 10px;
+  margin-bottom: 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #721c24;
+  font-family: monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.debug-btn {
+  background-color: #6c757d;
+  color: white;
+  border: none;
+  border-radius: 3px;
+  padding: 2px 5px;
+  margin-top: 5px;
+  font-size: 10px;
+  cursor: pointer;
 }
 </style>

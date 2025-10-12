@@ -103,36 +103,111 @@
 </template>
 
 <script setup>
-import { ref, defineEmits, defineExpose } from 'vue';
+import { ref, defineEmits, defineProps } from 'vue';
+import axios from 'axios';
 
 const emit = defineEmits(['dataSubmit', 'deleteItem']);
 
+// Include id in props and make sure it's properly used
 const props = defineProps({
-  id: { type: Number, required: true },
+  id: { type: [String, Number], required: true },
   organization: { type: String, default: '' },
   title: { type: String, default: '' },
   location: { type: String, default: '' },
-  startDate: { type: String, default: 'Jan 2023' },
-  endDate: { type: String, default: 'Present' },
+  startDate: { type: String, default: '' },
+  endDate: { type: String, default: '' },
   descriptions: { type: Array, default: () => [''] },
   inUse: { type: Boolean, default: true },
+  isEditing: { type: Boolean, default: false },
+  // Add sectionId for API calls
+  sectionId: { type: String, default: '' }
 });
 
 // --- LOCAL REACTIVE STATE ---
 const itemData = ref({
-  inUse: props.inUse,
+  id: props.id,
   company: props.organization,
   title: props.title,
   cityState: props.location,
   startDate: props.startDate,
   endDate: props.endDate,
-  descriptions: props.descriptions.length === 0 ? [''] : props.descriptions,
+  descriptions: props.descriptions.length === 0 ? [''] : [...props.descriptions],
+  inUse: props.inUse
 });
 
-const isEditing = ref(props.organization.trim() === '' || props.title.trim() === '');
-
+// State for tracking if this is a newly created element
+const isNewElement = ref(props.organization === '' && props.title === '');
+const isInitialEdit = ref(isNewElement.value);
+const isEditing = ref(props.isEditing || isNewElement.value);
 
 // --- METHODS ---
+async function handleSubmit() {
+  if (itemData.value.company.trim() === '' || itemData.value.title.trim() === '') {
+    alert('Please enter organization name and title.');
+    return;
+  }
+
+  // Filter out empty descriptions
+  itemData.value.descriptions = itemData.value.descriptions.filter(desc => desc.trim() !== '');
+  if (itemData.value.descriptions.length === 0) {
+    itemData.value.descriptions.push('');
+  }
+
+  try {
+    // Create API-ready data object
+    const apiData = {
+      id: props.id,
+      type: 'Experience',
+      title: itemData.value.title,
+      organization: itemData.value.company,
+      location: itemData.value.cityState,
+      start_date: itemData.value.startDate,
+      end_date: itemData.value.endDate,
+      descriptions: itemData.value.descriptions,
+      inUse: itemData.value.inUse
+    };
+
+    // Make API call if we have a section ID
+    if (props.sectionId) {
+      console.log(`Updating experience element ${props.id} in section ${props.sectionId}`, apiData);
+
+      // Call the PUT endpoint
+      const response = await axios.put(
+        `/api/v1/section/${props.sectionId}/element/${props.id}`,
+        apiData
+      );
+      console.log('Experience element updated via API:', response.data);
+    } else {
+      console.warn('No section ID available, cannot update element in API');
+    }
+
+    // Update local state
+    isEditing.value = false;
+    isInitialEdit.value = false;
+
+    // Create the UI element data object
+    const uiData = {
+      id: props.id,
+      sectionType: 'ExperienceElement',
+      organization: itemData.value.company,
+      title: itemData.value.title,
+      location: itemData.value.cityState,
+      startDate: itemData.value.startDate,
+      endDate: itemData.value.endDate,
+      descriptions: itemData.value.descriptions,
+      inUse: itemData.value.inUse,
+      isEditing: false,
+      sectionId: props.sectionId // Preserve section ID for future API calls
+    };
+
+    // Emit the updated data to parent component
+    emit('dataSubmit', uiData);
+  } catch (error) {
+    console.error("Error saving experience element:", error);
+    alert("Failed to save experience element. Please try again.");
+  }
+}
+
 function addBulletPoint() {
   if (itemData.value.descriptions[itemData.value.descriptions.length - 1].trim() !== '') {
     itemData.value.descriptions.push('');
@@ -147,20 +222,25 @@ function removeBulletPoint(index) {
   }
 }
 
-function handleSubmit() {
-  itemData.value.descriptions = itemData.value.descriptions.filter(desc => desc.trim() !== '');
-  if (itemData.value.descriptions.length === 0) {
-    itemData.value.descriptions.push('');
-  }
-
-  emit('dataSubmit', itemData.value);
-  isEditing.value = false;
-  console.log(`Experience item ${props.id} data submitted and displayed.`);
-}
-
-function handleDelete() {
+async function handleDelete() {
   if (confirm('Are you sure you want to delete this experience item?')) {
-    emit('deleteItem', props.id);
+    try {
+      // Call API if we have a section ID
+      if (props.sectionId) {
+        console.log(`Deleting experience element ${props.id} from section ${props.sectionId}`);
+        // Call the DELETE endpoint
+        await axios.delete(`/api/v1/section/${props.sectionId}/element/${props.id}`);
+        console.log('Experience element deleted via API');
+      } else {
+        console.warn('No section ID available, cannot delete experience element from API');
+      }
+
+      // Notify parent component of deletion
+      emit('deleteItem', props.id);
+    } catch (error) {
+      console.error("Error deleting experience element:", error);
+      alert("Failed to delete experience element. Please try again.");
+    }
   }
 }
 

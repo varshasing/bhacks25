@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, status, Response
 from typing import Dict, Union, Any
 
 from store import STORE
-from models import Resume, Section, Element, InfoElement, ElementBase, GenerateResumeRequest
+from models import Resume, Section, Element, InfoElement, ElementBase, GenerateResumeRequest, LaTeXRequest
 from latex import compile_latex_to_pdf
 from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException
@@ -112,9 +112,9 @@ def delete_element(section_id: str, element_id: str):
 # -------------------------------------------------------------
 
 @app.post("/api/v1/generate-pdf", tags=["PDF Generation"], response_class=Response)
-def generate_pdf(latex_code: str):
+def generate_pdf(request: LaTeXRequest):
     """
-    Takes LaTeX code as a string, compiles it to a PDF, and returns the PDF binary.
+    Takes LaTeX code in the request body, compiles it to a PDF, and returns the PDF binary.
     """
     return compile_latex_to_pdf(latex_code)
 # --------------------------

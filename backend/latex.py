@@ -3,9 +3,9 @@ import tempfile
 import subprocess
 import os
 from fastapi import HTTPException
-from starlette.responses import FileResponse
+from starlette.responses import Response
 
-def compile_latex_to_pdf(latex_code: str) -> FileResponse:
+def compile_latex_to_pdf(latex_code: str) -> Response:
     """
     Saves LaTeX code to a temporary .tex file, compiles it using pdflatex,
     and returns a FastAPI FileResponse for the resulting PDF.
@@ -14,7 +14,7 @@ def compile_latex_to_pdf(latex_code: str) -> FileResponse:
         latex_code: The raw LaTeX content string.
         
     Returns:
-        A FileResponse object that streams the PDF binary.
+        A Response object containing the PDF binary data.
         
     Raises:
         HTTPException: If the compiler is not found, compilation fails, or file handling fails.
@@ -76,14 +76,21 @@ def compile_latex_to_pdf(latex_code: str) -> FileResponse:
         if not os.path.exists(pdf_file_path):
             raise HTTPException(status_code=500, detail="PDF file was not created by the compiler (unknown error).")
 
-        # 5. Return the PDF file path for FileResponse
-        # Note: We must return the FileResponse outside the TemporaryDirectory context
-        # to prevent the file from being deleted before FastAPI can stream it.
-        # FileResponse is optimized for this, copying the data or keeping the handle open.
-        return FileResponse(
-            path=pdf_file_path, 
-            media_type='application/pdf', 
-            filename='resume.pdf'
+        # 5. Read the PDF file content and return it as Response
+        # This way we can read the content while the temp directory still exists
+        try:
+            with open(pdf_file_path, 'rb') as pdf_file:
+                pdf_content = pdf_file.read()
+        except IOError as e:
+            raise HTTPException(status_code=500, detail=f"Could not read generated PDF file: {e}")
+
+        # Return the PDF content as a Response with appropriate headers
+        return Response(
+            content=pdf_content,
+            media_type='application/pdf',
+            headers={
+                'Content-Disposition': 'attachment; filename=resume.pdf'
+            }
         )
 
 # Create a sample function to illustrate usage (not for actual backend, just testing)

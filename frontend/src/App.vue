@@ -1,9 +1,11 @@
 <script setup>
 import { ref, onMounted } from 'vue';
+import axios from 'axios';
 import BaseSection from './components/BaseSection.vue';
 import PersonalInfo from './components/sections/PersonalInfo.vue';
 import EducationInfo from './components/sections/EducationInfo.vue';
-import { parseResumeData, extractEducationElements } from './utils/resumeParser.js';
+import ResumePreview from './components/ResumePreview.vue';
+import { parseResumeData } from './utils/resumeParser.js';
 
 // Initialize state
 const personalDetails = ref({
@@ -17,8 +19,8 @@ const personalDetails = ref({
   inUse: true
 });
 
-const sections = ref([]);
 const educationItems = ref([]);
+const sections = ref([]);
 const isFormOpen = ref(false);
 
 // New section form state
@@ -31,115 +33,65 @@ const newSection = ref({
 const sectionOptions = [
   { descriptions: 'ListElement', label: 'Simple List/Skills' },
   { descriptions: 'ExperienceElement', label: 'Work/Project Experience' },
+  { descriptions: 'EducationElement', label: 'Education' }
 ];
 
-// Function to load and parse resume data from API
-function loadResumeData() {
-  // This would typically be a fetch call to your API
-  // For now, we'll use a sample response
-  const apiResponse = {
-    "sections": {
-      "98a267c1-5c42-4a0e-9db4-c03a0978985f": {
-        "id": "98a267c1-5c42-4a0e-9db4-c03a0978985f",
-        "name": "Education",
-        "inUse": true,
-        "elements": {
-          "5d9258be-58af-4da8-90ec-8e05a6b44312": {
-            "id": "5d9258be-58af-4da8-90ec-8e05a6b44312",
-            "inUse": true,
-            "type": "Education",
-            "school": "Example University",
-            "degree": "Bachelor of Science in Computer Science",
-            "gpa": "3.8/4.0",
-            "location": "San Francisco, CA",
-            "start_date": "2018",
-            "end_date": "2022",
-            "classes": "Data Structures, Algorithms, Operating Systems"
-          }
-        }
-      },
-      "abcdef12-3456-7890-abcd-ef1234567890": {
-        "id": "abcdef12-3456-7890-abcd-ef1234567890",
-        "name": "Experience",
-        "inUse": true,
-        "elements": {
-          "12345678-9abc-def0-1234-56789abcdef0": {
-            "id": "12345678-9abc-def0-1234-56789abcdef0",
-            "inUse": true,
-            "type": "Experience",
-            "title": "Software Engineer Intern",
-            "organization": "Tech Company",
-            "location": "Remote",
-            "startDate": "May 2021",
-            "endDate": "August 2021",
-            "descriptions": ["Worked on feature development"],
-            "sectionType": "ExperienceElement"
-          }
-        }
-      },
-      "skills123-4567-8901-abcd-ef1234567890": {
-        "id": "skills123-4567-8901-abcd-ef1234567890",
-        "name": "Skills",
-        "inUse": true,
-        "elements": {
-          "skills001-9abc-def0-1234-56789abcdef0": {
-            "id": "skills001-9abc-def0-1234-56789abcdef0",
-            "inUse": true,
-            "type": "List",
-            "categoryName": "Programming Languages",
-            "items": "JavaScript, Python, Java, C++",
-            "sectionType": "ListElement"
-          }
-        }
-      }
-    },
-    "personal_details": {
-      "name": "Jane Doe",
-      "phone": "(555) 555-1234",
-      "email": "jane.doe@example.com",
-      "location": "New York, NY",
-      "linkedin": "linkedin.com/in/janedoe",
-      "website": "janedoe.dev",
-      "link": "github.com/janedoe"
-    }
+// Helper function to get empty personal details
+function getEmptyPersonalDetails() {
+  return {
+    name: '',
+    phone: '',
+    email: '',
+    location: '',
+    linkedin: '',
+    website: '',
+    link: '',
+    inUse: true
   };
-
-  // Parse the API data using our utility
-  const parsedData = parseResumeData(apiResponse);
-
-  // Update personal details
-  personalDetails.value = parsedData.personalDetails;
-
-  // Extract education elements
-  const extractedEducation = extractEducationElements(parsedData.sections);
-  educationItems.value = extractedEducation;
-
-  // Filter out sections that are now empty after extracting education elements
-  const filteredSections = parsedData.sections
-    .map(section => {
-      // For each section, filter out education elements
-      return {
-        ...section,
-        elements: section.elements.filter(element =>
-          !element.school && element.type !== 'Education'
-        )
-      };
-    })
-    .filter(section => section.elements.length > 0);
-
-  // Update sections state
-  sections.value = filteredSections;
-
-  console.log('Resume data loaded:', {
-    personalDetails: personalDetails.value,
-    educationItems: educationItems.value,
-    sections: sections.value
-  });
 }
 
-// Load data when component mounts
-onMounted(() => {
-  loadResumeData();
+// Function to load and parse resume data from API
+async function loadResumeData() {
+  try {
+    console.log('[App] Fetching resume data from API...');
+    const response = await axios.get('/api/v1/resume');
+    const apiResponse = response.data;
+
+    console.log('[App] Raw API Response Object:', apiResponse);
+
+    // Handle empty response
+    if (!apiResponse || !apiResponse.sections) {
+      personalDetails.value = getEmptyPersonalDetails();
+      educationItems.value = [];
+      sections.value = [];
+      return;
+    }
+
+    // Parse the API data
+    const parsedData = parseResumeData(apiResponse);
+
+    // Update personal details
+    personalDetails.value = parsedData.personalDetails;
+
+    // Extract education items
+    educationItems.value = parsedData.educationItems || [];
+
+    // Update sections (excluding education since it's handled separately)
+    sections.value = parsedData.sections || [];
+
+    console.log('[App] Loaded data successfully');
+
+  } catch (error) {
+    console.error('[App] Error loading resume data:', error);
+    personalDetails.value = getEmptyPersonalDetails();
+    educationItems.value = [];
+    sections.value = [];
+  }
+}
+
+// Mount hook
+onMounted(async () => {
+  await loadResumeData();
 });
 
 // Event handlers for personal info
@@ -148,20 +100,17 @@ function handlePersonalInfoUpdate(updatedInfo) {
   // Updates happen automatically via v-model
 }
 
-// Event handlers for education items
+// Education event handlers
 function handleEducationAdd(newItem) {
-  console.log('Education item added:', newItem);
-  // Updates already happen automatically via v-model
+  educationItems.value.push(newItem);
 }
 
-function handleEducationEdit(editedItem) {
-  console.log('Education item edited:', editedItem);
-  // Updates already happen automatically via v-model
+function handleEducationEdit(index, updatedItem) {
+  educationItems.value[index] = updatedItem;
 }
 
-function handleEducationDelete(itemId) {
-  console.log('Education item deleted:', itemId);
-  // Updates already happen automatically via v-model
+function handleEducationDelete(index) {
+  educationItems.value.splice(index, 1);
 }
 
 // Section form handlers
@@ -179,27 +128,97 @@ function addSection() {
     return;
   }
 
-  // Create a new section with the proper sectionType
-  sections.value.push({
-    id: Date.now().toString(),
-    name: name,
-    sectionType: descriptions, // This matches the component name
-    inUse: true,
-    elements: []
-  });
+  try {
+    // Create a new section object for the API
+    const sectionData = {
+      name: name,
+      inUse: true,
+      elements: {}
+    };
 
-  isFormOpen.value = false;
-  console.log(`Added new section: ${name} (type: ${descriptions})`);
+    // Send the new section to the API
+    axios.post('/api/v1/section', sectionData)
+      .then(response => {
+        const newSectionFromApi = response.data;
+
+        // Add the section to the UI with the proper sectionType
+        sections.value.push({
+          id: newSectionFromApi.id,
+          name: newSectionFromApi.name,
+          sectionType: descriptions, // This matches the component name
+          inUse: newSectionFromApi.inUse,
+          elements: []
+        });
+
+        isFormOpen.value = false;
+        console.log(`Added new section: ${name} (type: ${descriptions}), ID: ${newSectionFromApi.id}`);
+      })
+      .catch(error => {
+        console.error('Error adding new section:', error);
+        alert('Failed to add new section. Please try again.');
+      });
+  } catch (error) {
+    console.error('Error adding new section:', error);
+    alert('Failed to add new section. Please try again.');
+  }
 }
 
 function cancelForm() {
   isFormOpen.value = false;
 }
+
+// Clear resume function
+async function clearResume() {
+  if (!confirm('Are you sure you want to clear all resume data? This action cannot be undone.')) {
+    return;
+  }
+
+  try {
+    const response = await fetch('/api/v1/resume', {
+      method: 'DELETE'
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to clear resume: ${response.status}`);
+    }
+
+    console.log('Resume cleared successfully');
+    
+    // Reload the resume data to reflect the cleared state
+    await loadResumeData();
+    
+  } catch (error) {
+    console.error('Error clearing resume:', error);
+    alert('Failed to clear resume. Please try again.');
+  }
+}
+
+// Function to handle section deletion
+function handleSectionDelete(sectionId) {
+  // Remove the deleted section from the sections array
+  sections.value = sections.value.filter(section => section.id !== sectionId);
+  console.log(`Section with ID ${sectionId} removed from UI`);
+}
+
+
 </script>
 
 <template>
-  <div class="page-container">
-    <div class="sections-list-wrapper">
+  <div class="app-container">
+    <div class="left-panel">
+      <!-- Header with actions -->
+      <div class="panel-header">
+        <h2>Resume Builder</h2>
+        <button 
+          @click="clearResume" 
+          class="clear-button"
+          title="Clear all resume data"
+        >
+          Clear Resume
+        </button>
+      </div>
+      
+      <div class="sections-list-wrapper">
       <!-- Personal Info Component -->
       <PersonalInfo v-model="personalDetails" title="Personal Information"
         @update:modelValue="handlePersonalInfoUpdate" />
@@ -216,9 +235,27 @@ function cancelForm() {
       </template>
 
       <div v-else class="section-items">
+        <!-- Section debug info (uncomment for debugging) -->
+        <div v-if="false" class="section-debug">
+          <p>Total sections: {{ sections.length }}</p>
+          <ul>
+            <li v-for="section in sections" :key="section.id">
+              {{ section.name }} ({{ section.sectionType }}) - ID: {{ section.id || 'MISSING' }}
+            </li>
+          </ul>
+        </div>
+
         <div v-for="section in sections" :key="section.id" class="section-wrapper">
-          <BaseSection :name="section.name" :sectionType="section.sectionType" :elements="section.elements"
-            :inUse="section.inUse" />
+          <!-- Standard BaseSection for all section types -->
+          <BaseSection
+            :name="section.name"
+            :sectionType="section.sectionType"
+            :elements="section.elements"
+            :inUse="section.inUse"
+            :id="section.id"
+            @delete="handleSectionDelete"
+            @update:elements="updatedElements => section.elements = updatedElements"
+          />
         </div>
       </div>
     </div>
@@ -261,6 +298,19 @@ function cancelForm() {
         </div>
       </div>
     </div>
+    </div>
+    
+    <div class="right-panel">
+      <div class="preview-header">
+        <h2>Live Preview</h2>
+        <p>Jake's Resume Template</p>
+      </div>
+      <ResumePreview 
+        :personalDetails="personalDetails" 
+        :educationItems="educationItems" 
+        :sections="sections" 
+      />
+    </div>
   </div>
 </template>
 
@@ -270,14 +320,56 @@ function cancelForm() {
 | GENERAL STYLES (MONOCHROMATIC/CLEAN UI)
 |----------------------------------------------------------
 */
-.page-container {
+.app-container {
+  display: flex;
+  min-height: 100vh;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  max-width: 800px;
-  margin: 40px auto;
-  padding: 30px;
+  gap: 20px;
+  padding: 20px;
+  background-color: #f5f5f5;
+}
+
+.left-panel {
+  flex: 1;
+  max-width: 600px;
   background-color: #ffffff;
   border-radius: 12px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+  padding: 30px;
+  height: max-content;
+}
+
+.right-panel {
+  flex: 1;
+  max-width: 650px;
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+  padding: 20px;
+  position: sticky;
+  top: 20px;
+  height: max-content;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.preview-header {
+  text-align: center;
+  margin-bottom: 20px;
+  border-bottom: 1px solid #e9ecef;
+  padding-bottom: 15px;
+}
+
+.preview-header h2 {
+  margin: 0;
+  color: #343a40;
+  font-size: 1.5em;
+}
+
+.preview-header p {
+  margin: 5px 0 0 0;
+  color: #6c757d;
+  font-size: 0.9em;
 }
 
 h1 {
@@ -466,5 +558,61 @@ label {
 
 .btn-submit:hover {
   background-color: #495057;
+}
+
+/* Panel Header Styles */
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 1rem;
+  border-bottom: 1px solid #e0e0e0;
+  margin-bottom: 1rem;
+}
+
+.panel-header h2 {
+  margin: 0;
+  color: #333;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.clear-button {
+  background-color: #dc3545;
+  color: white;
+  border: none;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.875rem;
+  transition: background-color 0.2s ease;
+}
+
+.clear-button:hover {
+  background-color: #c82333;
+}
+
+.clear-button:active {
+  background-color: #bd2130;
+}
+
+/*
+|----------------------------------------------------------
+| RESPONSIVE DESIGN
+|----------------------------------------------------------
+*/
+@media (max-width: 1200px) {
+  .app-container {
+    flex-direction: column;
+  }
+  
+  .right-panel {
+    position: static;
+    max-height: none;
+    height: auto;
+  }
+}
+
+@media (max-width: 768px) {
 }
 </style>
