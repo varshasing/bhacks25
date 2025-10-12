@@ -1,21 +1,21 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, useSlots } from 'vue';
 import ListElement from './ListElement.vue';
 import ExperienceElement from './ExperienceElement.vue';
 
-// 🛑 Key: Define the possible types
+// Define the possible section types
 const SECTION_TYPES = {
   LIST: 'ListElement',
-  EXPERIENCE: 'ExperienceElement'
+  EXPERIENCE: 'ExperienceElement',
+  EDUCATION: 'Education' // Add Education type
 };
 
-// --- PROPS ---
+// Props definition
 const props = defineProps({
   name: {
     type: String,
     required: true
   },
-  // 🛑 NEW PROP: Defines which element component to use
   sectionType: {
     type: String,
   },
@@ -26,34 +26,59 @@ const props = defineProps({
   inUse: {
     type: Boolean,
     default: true
+  },
+  // Props for handling custom elements
+  allowAdd: {
+    type: Boolean,
+    default: false
+  },
+  addButtonText: {
+    type: String,
+    default: "Add Element"
   }
-
 });
 
-// --- STATE & COMPUTED ---
-const components = { ListElement, ExperienceElement };
+// Define emits
+const emit = defineEmits(['add', 'update:elements']);
+
+// Slots to check if we have a custom element template
+const slots = useSlots();
+
+// State
 const elementItems = ref([]);
+const components = { ListElement, ExperienceElement };
 
-// 🛑 Computed property to determine which element name to display
-const elementName = computed(() =>
-  props.sectionType === SECTION_TYPES.EXPERIENCE ? 'Experience' : 'Elements'
-);
+// Computed to determine which element name to display
+const elementName = computed(() => {
+  if (props.sectionType === SECTION_TYPES.EXPERIENCE) return 'Experience';
+  if (props.sectionType === SECTION_TYPES.EDUCATION) return 'Education';
+  return 'Element';
+});
 
+// Using the element slot
+const hasElementSlot = computed(() => !!slots.element);
 
 onMounted(() => {
-    if (props.elements && props.elements.length > 0) {
-        // We use spread operator to copy the array contents
-        elementItems.value = [...props.elements];
-    }
+  if (props.elements && props.elements.length > 0) {
+    // Copy the array contents
+    elementItems.value = [...props.elements];
+  }
 });
 
 function addElement() {
+  // If we have a custom add handler (for Education), use that
+  if (props.allowAdd) {
+    emit('add');
+    return;
+  }
+
+  // Otherwise handle default elements
   const newId = Date.now();
 
-  if (props.sectionType === SECTION_TYPES.EXPERIENCE) {
-    // Push an Experience Element with empty initial data.
-    // ExperienceElement will see this and set isEditing = true.
-    elementItems.value.push({
+  // Check which type to add based on section type
+  if (props.sectionType === SECTION_TYPES.EXPERIENCE || props.sectionType === 'ExperienceElement') {
+    // Add an Experience Element
+    const newElement = {
       sectionType: SECTION_TYPES.EXPERIENCE,
       id: newId,
       organization: '',
@@ -62,31 +87,42 @@ function addElement() {
       startDate: '',
       endDate: '',
       descriptions: [''],
-    });
+      isEditing: true,
+      inUse: true
+    };
+
+    elementItems.value.push(newElement);
+    emit('update:elements', elementItems.value);
 
   } else {
-    // Push a List Element with empty initial data.
-    // ListElement will see this and set isEditing = true.
-    elementItems.value.push({
+    // Add a List Element
+    const newElement = {
       sectionType: SECTION_TYPES.LIST,
       id: newId,
       categoryName: '',
       items: '',
+      isEditing: true,
       inUse: true
-    });
+    };
+
+    elementItems.value.push(newElement);
+    emit('update:elements', elementItems.value);
   }
-};
+}
 
 function handleDataSubmit(submittedData) {
-  // In a real app, you would update your global state here.
   console.log("Final data submitted by element:", submittedData);
+  // Update the elements array
+  emit('update:elements', elementItems.value);
 }
 
 function handleDeleteItem(idToDelete) {
   const initialLength = elementItems.value.length;
   elementItems.value = elementItems.value.filter(item => item.id !== idToDelete);
+
   if (elementItems.value.length < initialLength) {
     console.log(`Item with ID ${idToDelete} deleted.`);
+    emit('update:elements', elementItems.value);
   }
 }
 </script>
@@ -96,17 +132,31 @@ function handleDeleteItem(idToDelete) {
     <div class="card-header">
       <div class="card-title">{{ props.name }}</div>
       <button class="add-button" @click="addElement">
-        <span class="icon">+</span> Add {{ elementName }}
+        <span class="icon">+</span> {{ addButtonText || `Add ${elementName}` }}
       </button>
     </div>
 
-    <div v-if="elementItems.length === 0" class="no-element-message">
-      Click "Add {{ elementName }}" to get started!
+    <div v-if="(elementItems.length === 0 && !hasElementSlot) || (props.elements.length === 0 && hasElementSlot)" class="no-element-message">
+      Click "{{ addButtonText || `Add ${elementName}` }}" to get started!
     </div>
+
+    <!-- Use the slot for custom elements when provided (like Education) -->
+    <div v-if="hasElementSlot" class="element-list-wrapper">
+      <div v-for="(element, index) in props.elements" :key="element.id">
+        <slot name="element" :element="element" :index="index"></slot>
+      </div>
+    </div>
+
+    <!-- Use the built-in components for standard elements -->
     <div v-else class="element-list-wrapper">
       <div v-for="item in elementItems" :key="item.id">
-        <component :is="components[item.sectionType]" :id="item.id" @dataSubmit="handleDataSubmit"
-          @deleteItem="handleDeleteItem" v-bind="item" />
+        <component
+          :is="components[item.sectionType]"
+          :id="item.id"
+          @dataSubmit="handleDataSubmit"
+          @deleteItem="handleDeleteItem"
+          v-bind="item"
+        />
       </div>
     </div>
 
@@ -114,7 +164,6 @@ function handleDeleteItem(idToDelete) {
 </template>
 
 <style scoped>
-
 /* Base container */
 .component-card {
   border: 1px solid #e0e0e0;
@@ -133,7 +182,6 @@ function handleDeleteItem(idToDelete) {
   align-items: center;
   margin-left: 15px;
   font-weight: 600;
-
 }
 
 .card-title {

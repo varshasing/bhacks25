@@ -1,82 +1,128 @@
 <script setup>
-<<<<<<< HEAD
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import BaseSection from './components/BaseSection.vue';
 import PersonalInfo from './components/sections/PersonalInfo.vue';
 import EducationInfo from './components/sections/EducationInfo.vue';
-// NOTE: Ensure ListElement is imported/available if needed by BaseSection
+import { parseResumeData, extractEducationElements } from './utils/resumeParser.js';
 
-// State Management
-const sections = ref([{
-  id: 1,
-  "name": "Experiencesd",
-  "elements": [{
-    "id": 101,
-    "sectionType": "ExperienceElement",
-    "title": "Software Engineer Intern",
-    "organization": "Innovatech",
-    "location": "Boston, MA",
-    "startDate": "May 2025",
-    "endDate": "Aug 2025",
-    "descriptions": [
-      "Optimized backend Go services to reduce latency by 15%.",
-      "Developed REST APIs using the Gin framework."
-    ],
-    "inUse": true
-  }, {
-    "id": 201,
-    "sectionType": "ListElement",
-    "categoryName": "Languages",
-    "items": "Go, Python, C++, SQL, Javascript",
-    "inUse": true
-  }
-  ]
-}
-]);
-const isFormOpen = ref(false); // State for showing the input form
-
-// FORM STATE: Now collecting both name and descriptions
-const newSection = ref({
+// Initialize state for personal details
+const personalDetails = ref({
   name: '',
-  descriptions: 'list', // Default used if user skips selection
+  phone: '',
+  email: '',
+  location: '',
+  linkedin: '',
+  website: '',
+  link: '',
+  inUse: true
 });
 
-// Options for the Dropdown Selector (Must match the expected BaseSection 'sectionType' prop)
+// Initialize state for sections and education
+const sections = ref([]);
+const educationItems = ref([]);
+const isFormOpen = ref(false);
+
+// New section form state
+const newSection = ref({
+  name: '',
+  descriptions: 'list',
+});
+
+// Options for the section dropdown
 const sectionOptions = [
   { descriptions: 'ListElement', label: 'Simple List/Skills' },
   { descriptions: 'ExperienceElement', label: 'Work/Project Experience' },
 ];
 
-// --- Logic ---
+// Function to load resume data from API
+function loadResumeData() {
+  // Sample API response
+  
+  };
 
-// 1. Function to open the input form and pre-fill the component descriptions
-function openForm(descriptions) {
-  // Reset name and set the descriptions based on the menu click
-  newSection.value = { name: '', descriptions: descriptions };
+  // Parse the API data
+  const parsedData = parseResumeData(apiResponse);
 
-  // Close the menu (CSS hover handles visibility, but this ensures state integrity)
-  // isMenuOpen.value = false; // Not needed if using CSS hover
-  isFormOpen.value = true; // Open the input form
+  // Update personal details
+  personalDetails.value = parsedData.personalDetails;
+
+  // Extract education elements
+  const extractedEducation = extractEducationElements(parsedData.sections);
+  educationItems.value = extractedEducation;
+
+  // Process sections
+  const filteredSections = parsedData.sections
+    .map(section => {
+      // For each section, filter out education elements
+      const updatedSection = {
+        ...section,
+        elements: section.elements.filter(element =>
+          !element.school && element.type !== 'Education'
+        )
+      };
+
+      // Add sectionType if section is for experiences
+      if (section.name.toLowerCase().includes('experience')) {
+        updatedSection.sectionType = 'ExperienceElement';
+      }
+
+      return updatedSection;
+    })
+    .filter(section => section.elements.length > 0);
+
+  // Update sections state
+  sections.value = filteredSections;
 }
 
-// 2. Function to submit the name and add the section
+// Load data on component mount
+onMounted(() => {
+  loadResumeData();
+});
+
+// Event handlers for personal info
+function handlePersonalInfoUpdate(updatedInfo) {
+  console.log('Personal info updated:', updatedInfo);
+}
+
+// Event handlers for education items
+function handleEducationAdd(newItem) {
+  console.log('Education item added:', newItem);
+}
+
+function handleEducationEdit(editedItem) {
+  console.log('Education item edited:', editedItem);
+}
+
+function handleEducationDelete(itemId) {
+  console.log('Education item deleted:', itemId);
+}
+
+// Section form handlers
+function openForm(descriptions) {
+  newSection.value = { name: '', descriptions };
+  isFormOpen.value = true;
+}
+
 function addSection() {
   const name = newSection.value.name.trim();
   const descriptions = newSection.value.descriptions;
 
   if (!name || !descriptions) {
-    alert("Please enter a section name and select a section descriptions.");
+    alert("Please enter a section name and select a section type.");
     return;
   }
 
+  // Create a new section with the proper sectionType
   sections.value.push({
-    id: Date.now(),
+    id: Date.now().toString(),
     name: name,
-    sectionType: descriptions // Passes the selected descriptions to BaseSection
+    sectionType: descriptions, // This matches the component name
+    inUse: true,
+    elements: []
   });
 
   isFormOpen.value = false;
-  console.log(`Added new section: ${name} (descriptions: ${descriptions})`);
+  console.log(`Added new section: ${name} (type: ${descriptions})`);
 }
 
 function cancelForm() {
@@ -86,13 +132,27 @@ function cancelForm() {
 
 <template>
   <div class="page-container">
-
-
     <div class="sections-list-wrapper">
+      <!-- Personal Info Component -->
+      <PersonalInfo
+        v-model="personalDetails"
+        title="Personal Information"
+        @update:modelValue="handlePersonalInfoUpdate"
+      />
 
-      <PersonalInfo />
+      <!-- Education Component with fixed configuration -->
+      <EducationInfo
+        v-model="educationItems"
+        sectionName="Education"
+        itemName="Education"
+        :startInEditMode="true"
+        :requireLocation="true"
+        @add="handleEducationAdd"
+        @edit="handleEducationEdit"
+        @delete="handleEducationDelete"
+      />
 
-    <EducationInfo />
+      <!-- Other Sections -->
       <template v-if="sections.length === 0">
         <p v-if="!isFormOpen" class="placeholder-message">
           Click the button below to start creating your resume sections.
@@ -101,34 +161,49 @@ function cancelForm() {
 
       <div v-else class="section-items">
         <div v-for="section in sections" :key="section.id" class="section-wrapper">
-          <BaseSection :name="section.name" :sectionType="section.sectionType" :elements="section.elements"
-            :inUse="section.inUse" />
+          <BaseSection
+            :name="section.name"
+            :sectionType="section.sectionType"
+            :elements="section.elements"
+            :inUse="section.inUse"
+          />
         </div>
       </div>
     </div>
 
+    <!-- New Section Form -->
     <div v-if="isFormOpen" class="input-form-container">
       <h3 class="form-title">Define New Section</h3>
 
       <div class="input-group">
-        <label for="section-descriptions-display">Section descriptions:</label>
-        <input descriptions="text"
-          :value="sectionOptions.find(opt => opt.descriptions === newSection.descriptions)?.label" class="form-input"
-          disabled>
+        <label for="section-descriptions-display">Section Type:</label>
+        <input
+          type="text"
+          :value="sectionOptions.find(opt => opt.descriptions === newSection.descriptions)?.label"
+          class="form-input"
+          disabled
+        >
       </div>
 
       <div class="input-group">
         <label for="section-name-input">Section Name:</label>
-        <input id="section-name-input" descriptions="text" v-model="newSection.name" @keyup.enter="addSection"
-          placeholder="e.g., Education, Projects, Skills" class="form-input" />
+        <input
+          id="section-name-input"
+          type="text"
+          v-model="newSection.name"
+          @keyup.enter="addSection"
+          placeholder="e.g., Experience, Projects, Skills"
+          class="form-input"
+        />
       </div>
 
       <div class="form-actions">
-        <button class="btn btn-cancel" @click="cancelForm">Cancel</button>
-        <button class="btn btn-submit" @click="addSection">Add Section</button>
+        <button type="button" class="btn btn-cancel" @click="cancelForm">Cancel</button>
+        <button type="submit" class="btn btn-submit" @click="addSection">Add Section</button>
       </div>
     </div>
 
+    <!-- Add Section Button -->
     <div v-else class="bottom-action-bar">
       <div class="add-menu-container">
         <button class="add-button">
@@ -136,7 +211,7 @@ function cancelForm() {
         </button>
 
         <div class="dropdown-menu">
-          <div class="dropdown-title">Choose Section descriptions:</div>
+          <div class="dropdown-title">Choose Section Type:</div>
           <div v-for="option in sectionOptions" :key="option.descriptions" class="dropdown-item"
             @click="openForm(option.descriptions)">
             {{ option.label }}
@@ -144,16 +219,6 @@ function cancelForm() {
         </div>
       </div>
     </div>
-=======
-import PersonalInfo from './components/sections/PersonalInfo.vue'
-import EducationInfo from './components/sections/EducationInfo.vue';
-</script>
-
-<template>
-  <div>
-    <PersonalInfo/>
-    <EducationInfo/>
->>>>>>> 8fca08d (finished education info section)
   </div>
 </template>
 
@@ -209,33 +274,36 @@ h1 {
 
 .add-button {
   background-color: #ffffff;
-  color: #343a40;
-  border: 1px solid #ced4da;
-  border-radius: 4px;
-  padding: 10px 25px;
-  font-size: 1em;
-  font-weight: 500;
+  color: #555;
+  border: 1.5px solid #ddd;
+  border-radius: 5px;
+  padding: 8px 15px;
+  margin-right: 15px;
+  font-size: 0.95em;
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 8px;
-  transition: background-color 0.2s, border-color 0.2s;
+  gap: 5px;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .add-button:hover {
-  background-color: #f8f9fa;
-  border-color: #adb5bd;
+  background-color: #e5e5e5;
+  border-color: #ccc;
+}
+
+.add-button .icon {
+  font-size: 1.2em;
+  font-weight: bold;
 }
 
 .add-menu-container {
   position: relative;
-  /* CRUCIAL: Establishes context for the absolute dropdown */
 }
 
 .dropdown-menu {
   position: absolute;
   top: 100%;
-  /* Places the menu directly below the button */
   left: 0;
   z-index: 20;
   min-width: 280px;
@@ -244,17 +312,14 @@ h1 {
   border-radius: 4px;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
   margin-top: 5px;
-  /* Small gap between button and menu */
   overflow: hidden;
-
-  /* HIDDEN BY DEFAULT (for the hover effect) */
   visibility: hidden;
   opacity: 0;
   transform: translateY(-5px);
   transition: opacity 0.2s, visibility 0.2s, transform 0.2s;
 }
 
-/* 💡 SHOW ON HOVER 💡 */
+/* Show on hover */
 .add-menu-container:hover .dropdown-menu {
   visibility: visible;
   opacity: 1;
@@ -280,7 +345,6 @@ h1 {
 .dropdown-item:hover {
   background-color: #f0f0f0;
 }
-
 
 /*
 |----------------------------------------------------------
