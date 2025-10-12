@@ -1,8 +1,13 @@
 from fastapi import FastAPI, HTTPException, status, Response
 from typing import Dict, Union, Any
-from store import STORE
-from models import Resume, Section, Element, InfoElement, ElementBase
-from latex import compile_latex_to_pdf
+from .store import STORE
+from .models import Resume, Section, Element, InfoElement, ElementBase, GenerateResumeRequest
+from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from backend.gemini import rank_and_update_store
+from backend.scraper.scraper import get_job_description_from_url
+from backend.canned_resume import populate_canned_resume
+from backend.store import STORE
 
 # Initialize the FastAPI application
 app = FastAPI(title="Launchpad Backend")
@@ -96,6 +101,47 @@ def delete_element(section_id: str, element_id: str):
         
     return {"message": "Element deleted successfully."}
 
+# --------------------------
+# 5. GENERATE / RANK RESUME
+# --------------------------
+@app.put("/api/v1/generateResume", response_model=Resume)
+def generate_ranked_resume(payload: GenerateResumeRequest):
+    """
+    Evaluates Experience and Project elements using the job description from the given URL.
+    Updates in_use flags for elements and relevant sections. Other sections remain unchanged.
+    """
+    job_url = payload.job_url
+
+    # use this when testing functionality without manually entering resume
+    # populate_canned_resume()
+
+    # 1. Scrape job description
+    try:
+        from backend.scraper.scraper import get_job_description_from_url
+        job_desc = get_job_description_from_url(job_url)
+        if not job_desc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Failed to scrape job description from URL: {job_url}"
+            )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error scraping job description: {str(e)}"
+        )
+
+    # 2. Rank and update STORE (hard-coded top_n, e.g., 2)
+    try:
+        from backend.ranking.gemini_ranker import rank_and_update_store
+        rank_and_update_store(job_desc, top_n=2)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error ranking resume elements: {str(e)}"
+        )
+
+    # 3. Return full resume object
+    return STORE.resume
 # -------------------------------------------------------------
 # 5. LATEX/PDF OPERATIONS
 # -------------------------------------------------------------
