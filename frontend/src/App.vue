@@ -4,27 +4,52 @@ import BaseSection from './components/BaseSection.vue';
 // NOTE: Ensure ListElement is imported/available if needed by BaseSection
 
 // State Management
-const sections = ref([]);
+const sections = ref([{
+  id: 1,
+  "name": "Experiencesd",
+  "elements": [{
+    "id": 101,
+    "sectionType": "ExperienceElement",
+    "title": "Software Engineer Intern",
+    "organization": "Innovatech",
+    "location": "Boston, MA",
+    "startDate": "May 2025",
+    "endDate": "Aug 2025",
+    "descriptions": [
+      "Optimized backend Go services to reduce latency by 15%.",
+      "Developed REST APIs using the Gin framework."
+    ],
+    "inUse": true
+  }, {
+    "id": 201,
+    "sectionType": "ListElement",
+    "categoryName": "Languages",
+    "items": "Go, Python, C++, SQL, Javascript",
+    "inUse": true
+  }
+  ]
+}
+]);
 const isFormOpen = ref(false); // State for showing the input form
 
-// FORM STATE: Now collecting both name and type
+// FORM STATE: Now collecting both name and descriptions
 const newSection = ref({
   name: '',
-  type: 'list', // Default used if user skips selection
+  descriptions: 'list', // Default used if user skips selection
 });
 
-// Options for the Dropdown Selector (Must match the expected BaseSection 'contentType' prop)
+// Options for the Dropdown Selector (Must match the expected BaseSection 'sectionType' prop)
 const sectionOptions = [
-  { type: 'ListElement', label: 'Simple List/Skills' },
-  { type: 'ExperienceElement', label: 'Work/Project Experience' },
+  { descriptions: 'ListElement', label: 'Simple List/Skills' },
+  { descriptions: 'ExperienceElement', label: 'Work/Project Experience' },
 ];
 
 // --- Logic ---
 
-// 1. Function to open the input form and pre-fill the component type
-function openForm(type) {
-  // Reset name and set the type based on the menu click
-  newSection.value = { name: '', type: type };
+// 1. Function to open the input form and pre-fill the component descriptions
+function openForm(descriptions) {
+  // Reset name and set the descriptions based on the menu click
+  newSection.value = { name: '', descriptions: descriptions };
 
   // Close the menu (CSS hover handles visibility, but this ensures state integrity)
   // isMenuOpen.value = false; // Not needed if using CSS hover
@@ -34,21 +59,21 @@ function openForm(type) {
 // 2. Function to submit the name and add the section
 function addSection() {
   const name = newSection.value.name.trim();
-  const type = newSection.value.type;
+  const descriptions = newSection.value.descriptions;
 
-  if (!name || !type) {
-    alert("Please enter a section name and select a section type.");
+  if (!name || !descriptions) {
+    alert("Please enter a section name and select a section descriptions.");
     return;
   }
 
   sections.value.push({
     id: Date.now(),
     name: name,
-    contentType: type // Passes the selected type to BaseSection
+    sectionType: descriptions // Passes the selected descriptions to BaseSection
   });
 
   isFormOpen.value = false;
-  console.log(`Added new section: ${name} (Type: ${type})`);
+  console.log(`Added new section: ${name} (descriptions: ${descriptions})`);
 }
 
 function cancelForm() {
@@ -59,9 +84,7 @@ function cancelForm() {
 <template>
   <div class="page-container">
 
-    <header>
-      <h1>Resume Section Creator</h1>
-    </header>
+
     <div class="sections-list-wrapper">
       <template v-if="sections.length === 0">
         <p v-if="!isFormOpen" class="placeholder-message">
@@ -70,7 +93,8 @@ function cancelForm() {
       </template>
       <div v-else class="section-items">
         <div v-for="section in sections" :key="section.id" class="section-wrapper">
-          <BaseSection :name="section.name" :sectionType="section.contentType" />
+          <BaseSection :name="section.name" :sectionType="section.sectionType" :elements="section.elements"
+            :inUse="section.inUse" />
         </div>
       </div>
     </div>
@@ -79,14 +103,15 @@ function cancelForm() {
       <h3 class="form-title">Define New Section</h3>
 
       <div class="input-group">
-        <label for="section-type-display">Section Type:</label>
-        <input type="text" :value="sectionOptions.find(opt => opt.type === newSection.type)?.label" class="form-input"
+        <label for="section-descriptions-display">Section descriptions:</label>
+        <input descriptions="text"
+          :value="sectionOptions.find(opt => opt.descriptions === newSection.descriptions)?.label" class="form-input"
           disabled>
       </div>
 
       <div class="input-group">
         <label for="section-name-input">Section Name:</label>
-        <input id="section-name-input" type="text" v-model="newSection.name" @keyup.enter="addSection"
+        <input id="section-name-input" descriptions="text" v-model="newSection.name" @keyup.enter="addSection"
           placeholder="e.g., Education, Projects, Skills" class="form-input" />
       </div>
 
@@ -103,8 +128,9 @@ function cancelForm() {
         </button>
 
         <div class="dropdown-menu">
-          <div class="dropdown-title">Choose Section Type:</div>
-          <div v-for="option in sectionOptions" :key="option.type" class="dropdown-item" @click="openForm(option.type)">
+          <div class="dropdown-title">Choose Section descriptions:</div>
+          <div v-for="option in sectionOptions" :key="option.descriptions" class="dropdown-item"
+            @click="openForm(option.descriptions)">
             {{ option.label }}
           </div>
         </div>
@@ -127,12 +153,6 @@ function cancelForm() {
   background-color: #ffffff;
   border-radius: 12px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
-}
-
-header {
-  border-bottom: 2px solid #e9ecef;
-  margin-bottom: 30px;
-  padding-bottom: 15px;
 }
 
 h1 {
