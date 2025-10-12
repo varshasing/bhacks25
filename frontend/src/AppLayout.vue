@@ -9,6 +9,9 @@
         <router-link to="/builder" class="nav-link" :class="{ active: $route.path === '/builder' }">
           Resume Builder
         </router-link>
+        <router-link to="/feedback" class="nav-link" :class="{ active: $route.path === '/feedback' }">
+          Resume Feedback
+        </router-link>
         <router-link to="/latex" class="nav-link" :class="{ active: $route.path === '/latex' }">
           LaTeX Editor
         </router-link>
