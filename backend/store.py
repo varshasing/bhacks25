@@ -2,7 +2,7 @@
 from typing import Dict
 import uuid
 from fastapi import HTTPException
-from models import Resume, Section, Element, InfoElement
+from backend.models import Resume, Section, Element, InfoElement
 
 class InMemoryStore:
     """
