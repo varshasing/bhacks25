@@ -163,7 +163,7 @@ function parseEducationElement(element) {
   return {
     id: element.id || generateId(),
     inUse: element.inUse !== false,
-    type: 'Education',
+    type: 'EducationElement',
     school: element.school || '',
     degree: element.degree || '',
     gpa: element.gpa || '',
@@ -183,7 +183,7 @@ function parseExperienceElement(element) {
   return {
     id: element.id || generateId(),
     inUse: element.inUse !== false,
-    type: 'Experience',
+    type: '',
     title: element.title || element.position || '',
     organization: element.organization || element.company || '',
     location: element.location || element.cityState || '',
