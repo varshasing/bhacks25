@@ -54,7 +54,7 @@ class InMemoryStore:
         
         existing_section = self.resume.sections[id]
         existing_section.name = section_data.name
-        existing_section.in_use = section_data.in_use
+        existing_section.inUse = section_data.inUse
 
     def delete_section(self, id: str) -> None:
         """Removes a section from the resume by ID."""
