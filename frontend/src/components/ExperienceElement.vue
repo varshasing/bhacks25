@@ -274,7 +274,7 @@ defineExpose({ itemData, handleSubmit });
 */
 .input-form-container {
   padding: 20px;
-  background-color: #f8fcff;
+  background-color: hsl(206, 100%, 99%);
   margin: -15px;
   margin-top: 0px;
 }

@@ -95,7 +95,7 @@ function getSectionType(section) {
   if (!section.elements || Object.keys(section.elements).length === 0) {
     // If no elements, infer from section name
     const name = section.name ? section.name.toLowerCase() : '';
-    if (name.includes('education')) return 'Education';
+    if (name.includes('education')) return 'EducationElement';
     if (name.includes('experience') || name.includes('work') || name.includes('project')) return 'ExperienceElement';
     return 'ListElement';
   }
@@ -104,7 +104,7 @@ function getSectionType(section) {
   const elements = Object.values(section.elements);
   if (elements.length > 0) {
     const firstElement = elements[0];
-    if (firstElement.type === 'Education' || firstElement.school) return 'Education';
+    if (firstElement.type === 'Education' || firstElement.school) return 'EducationElement';
     if (firstElement.type === 'Experience' || firstElement.organization || firstElement.company || firstElement.title) return 'ExperienceElement';
   }
 
@@ -250,7 +250,7 @@ export function extractEducationElements(sections) {
             classes: element.classes || '',
             inUse: element.inUse !== undefined ? element.inUse : true,
             isEditing: false,
-            type: 'Education',
+            type: 'EducationElement',
             // Important: preserve the section ID for API calls
             sectionId: section.id
           };
