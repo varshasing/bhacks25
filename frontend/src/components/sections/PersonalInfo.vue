@@ -33,23 +33,27 @@
         <div class="input-row two-cols">
           <div class="input-group">
             <label>Website</label>
-            <input type="url" v-model="localPersonalDetails.website" placeholder="Website URL" class="form-input" />
+            <input type="text" v-model="localPersonalDetails.website" placeholder="Website URL" class="form-input" />
           </div>
           <div class="input-group">
             <label>LinkedIn</label>
-            <input type="url" v-model="localPersonalDetails.linkedin" placeholder="LinkedIn URL" class="form-input" />
+            <input type="text" v-model="localPersonalDetails.linkedin" placeholder="LinkedIn URL" class="form-input" />
           </div>
         </div>
 
         <div class="input-group">
           <label>Additional Link</label>
-          <input type="url" v-model="localPersonalDetails.link" placeholder="Additional URL (e.g., GitHub Profile)" class="form-input" />
+          <input type="text" v-model="localPersonalDetails.link" placeholder="Additional URL (e.g., GitHub Profile)" class="form-input" />
         </div>
 
         <div class="form-actions">
           <button type="button" class="btn btn-cancel" @click="cancelEdit">Cancel</button>
-          <button type="submit" class="btn btn-submit">Save & Display</button>
+          <button type="submit" class="btn btn-submit" :disabled="isSubmitting">
+            <span v-if="isSubmitting" class="loading-spinner"></span>
+            Save & Display
+          </button>
         </div>
+        <div v-if="submitError" class="error-message">{{ submitError }}</div>
       </form>
 
       <div v-else>
@@ -85,6 +89,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
+import axios from 'axios'
 
 // Define props according to the schema
 const props = defineProps({
@@ -112,6 +117,8 @@ const emit = defineEmits(['update:modelValue'])
 
 // Create a local copy of the personal details to work with
 const localPersonalDetails = ref({ ...props.modelValue })
+const isSubmitting = ref(false)
+const submitError = ref(null)
 
 // Watch for changes in props to update local state
 watch(() => props.modelValue, (newVal) => {
@@ -130,7 +137,7 @@ const hasLinks = computed(() => {
          localPersonalDetails.value.link
 })
 
-function handleSubmit() {
+async function handleSubmit() {
   if (!localPersonalDetails.value.name ||
       !localPersonalDetails.value.email ||
       !localPersonalDetails.value.phone ||
@@ -139,10 +146,23 @@ function handleSubmit() {
     return;
   }
 
-  isEditing.value = false
-  // Emit the updated personal details to parent
-  emit('update:modelValue', { ...localPersonalDetails.value })
-  console.log("Personal info saved:", localPersonalDetails.value)
+  isSubmitting.value = true
+  submitError.value = null
+
+  try {
+    // Save to API using axios directly
+    await axios.put('/api/v1/personal', localPersonalDetails.value)
+
+    isEditing.value = false
+    // Emit the updated personal details to parent
+    emit('update:modelValue', { ...localPersonalDetails.value })
+    console.log("Personal info saved:", localPersonalDetails.value)
+  } catch (error) {
+    submitError.value = "Failed to save personal information. Please try again."
+    console.error("API error:", error)
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 function cancelEdit() {
@@ -301,6 +321,11 @@ label {
   background-color: #357ABD;
 }
 
+.btn-submit:disabled {
+  background-color: #a5c0e0;
+  cursor: not-allowed;
+}
+
 /*
 |----------------------------------------------------------
 | OUTSIDE ACTION ICONS
@@ -428,4 +453,26 @@ label {
   color: #adb5bd;
   margin-left: 12px;
 }
+
+.error-message {
+  color: #dc3545;
+  font-size: 0.9em;
+  margin-top: 10px;
+}
+
+.loading-spinner {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 8px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
 </style>
+

@@ -3,7 +3,8 @@ import { ref, onMounted } from 'vue';
 import BaseSection from './components/BaseSection.vue';
 import PersonalInfo from './components/sections/PersonalInfo.vue';
 import EducationInfo from './components/sections/EducationInfo.vue';
-import { parseResumeData, extractEducationElements } from './utils/resumeParser.js';
+import { parseResumeData, validateAndFixSections, findOrCreateEducationSection } from './utils/resumeParser.js';
+import axios from 'axios';
 
 // Initialize state
 const personalDetails = ref({
@@ -18,7 +19,6 @@ const personalDetails = ref({
 });
 
 const sections = ref([]);
-const educationItems = ref([]);
 const isFormOpen = ref(false);
 
 // New section form state
@@ -31,137 +31,124 @@ const newSection = ref({
 const sectionOptions = [
   { descriptions: 'ListElement', label: 'Simple List/Skills' },
   { descriptions: 'ExperienceElement', label: 'Work/Project Experience' },
+  { descriptions: 'EducationElement', label: 'Education' }
 ];
 
-// Function to load and parse resume data from API
-function loadResumeData() {
-  // This would typically be a fetch call to your API
-  // For now, we'll use a sample response
-  const apiResponse = {
-    "sections": {
-      "98a267c1-5c42-4a0e-9db4-c03a0978985f": {
-        "id": "98a267c1-5c42-4a0e-9db4-c03a0978985f",
-        "name": "Education",
-        "inUse": true,
-        "elements": {
-          "5d9258be-58af-4da8-90ec-8e05a6b44312": {
-            "id": "5d9258be-58af-4da8-90ec-8e05a6b44312",
-            "inUse": true,
-            "type": "Education",
-            "school": "Example University",
-            "degree": "Bachelor of Science in Computer Science",
-            "gpa": "3.8/4.0",
-            "location": "San Francisco, CA",
-            "start_date": "2018",
-            "end_date": "2022",
-            "classes": "Data Structures, Algorithms, Operating Systems"
-          }
-        }
-      },
-      "abcdef12-3456-7890-abcd-ef1234567890": {
-        "id": "abcdef12-3456-7890-abcd-ef1234567890",
-        "name": "Experience",
-        "inUse": true,
-        "elements": {
-          "12345678-9abc-def0-1234-56789abcdef0": {
-            "id": "12345678-9abc-def0-1234-56789abcdef0",
-            "inUse": true,
-            "type": "Experience",
-            "title": "Software Engineer Intern",
-            "organization": "Tech Company",
-            "location": "Remote",
-            "startDate": "May 2021",
-            "endDate": "August 2021",
-            "descriptions": ["Worked on feature development"],
-            "sectionType": "ExperienceElement"
-          }
-        }
-      },
-      "skills123-4567-8901-abcd-ef1234567890": {
-        "id": "skills123-4567-8901-abcd-ef1234567890",
-        "name": "Skills",
-        "inUse": true,
-        "elements": {
-          "skills001-9abc-def0-1234-56789abcdef0": {
-            "id": "skills001-9abc-def0-1234-56789abcdef0",
-            "inUse": true,
-            "type": "List",
-            "categoryName": "Programming Languages",
-            "items": "JavaScript, Python, Java, C++",
-            "sectionType": "ListElement"
-          }
-        }
-      }
-    },
-    "personal_details": {
-      "name": "Jane Doe",
-      "phone": "(555) 555-1234",
-      "email": "jane.doe@example.com",
-      "location": "New York, NY",
-      "linkedin": "linkedin.com/in/janedoe",
-      "website": "janedoe.dev",
-      "link": "github.com/janedoe"
+// Function to load and parse resume data from API - improved ID handling
+async function loadResumeData() {
+  try {
+    console.log('[App] Fetching resume data from API...');
+    const response = await axios.get('/api/v1/resume');
+    const apiResponse = response.data;
+
+    // Log raw response to help debug ID issues
+    console.log('[App] Raw API Response Object:', apiResponse);
+
+    if (apiResponse?.sections) {
+      console.log('[App] Section IDs from API:', Object.keys(apiResponse.sections));
     }
-  };
 
-  // Parse the API data using our utility
-  const parsedData = parseResumeData(apiResponse);
+    // Handle empty response
+    if (!apiResponse) {
+      personalDetails.value = getEmptyPersonalDetails();
+      sections.value = [];
+      return;
+    }
 
-  // Update personal details
-  personalDetails.value = parsedData.personalDetails;
+    // Parse the API data
+    const parsedData = parseResumeData(apiResponse);
 
-  // Extract education elements
-  const extractedEducation = extractEducationElements(parsedData.sections);
-  educationItems.value = extractedEducation;
+    // Update personal details
+    personalDetails.value = parsedData.personalDetails;
 
-  // Filter out sections that are now empty after extracting education elements
-  const filteredSections = parsedData.sections
-    .map(section => {
-      // For each section, filter out education elements
-      return {
-        ...section,
-        elements: section.elements.filter(element =>
-          !element.school && element.type !== 'Education'
-        )
-      };
-    })
-    .filter(section => section.elements.length > 0);
+    // Process all sections - ensure IDs are valid and types are correct
+    let processedSections = validateAndFixSections(parsedData.sections);
 
-  // Update sections state
-  sections.value = filteredSections;
+    // Find or create education section
+    findOrCreateEducationSection(processedSections);
 
-  console.log('Resume data loaded:', {
-    personalDetails: personalDetails.value,
-    educationItems: educationItems.value,
-    sections: sections.value
-  });
+    // Log section information for debugging
+    processedSections.forEach(section => {
+      console.log(`[App] Section "${section.name}" (${section.sectionType}) - ID: ${section.id}`);
+    });
+
+    // Update sections state
+    sections.value = processedSections;
+
+  } catch (error) {
+    console.error('[App] Error loading resume data:', error);
+    personalDetails.value = getEmptyPersonalDetails();
+    sections.value = [];
+  }
 }
 
-// Load data when component mounts
-onMounted(() => {
-  loadResumeData();
+// Function to explicitly create missing default sections
+function ensureDefaultSections() {
+  const defaultSections = [
+    { name: 'Education', type: 'EducationElement' },
+    { name: 'Work Experience', type: 'ExperienceElement' },
+    { name: 'Projects', type: 'ExperienceElement' },
+    { name: 'Skills', type: 'ListElement' }
+  ];
+
+  // Check for each default section type
+  for (const defaultSection of defaultSections) {
+    const sectionExists = sections.value.some(section =>
+      section.name.toLowerCase() === defaultSection.name.toLowerCase() ||
+      (section.name.toLowerCase().includes(defaultSection.name.toLowerCase()) &&
+       section.sectionType === defaultSection.type)
+    );
+
+    if (!sectionExists) {
+      console.log(`[App] Creating missing default section: ${defaultSection.name}`);
+
+      // Create via API
+      createSectionViaApi(defaultSection.name, defaultSection.type);
+    }
+  }
+}
+
+// Helper to create section via API
+async function createSectionViaApi(name, sectionType) {
+  try {
+    const sectionData = {
+      name: name,
+      inUse: true,
+      elements: {}
+    };
+
+    const response = await axios.post('/api/v1/section', sectionData);
+    const newSection = response.data;
+
+    // Add to UI with the proper type
+    sections.value.push({
+      id: newSection.id,
+      name: newSection.name,
+      sectionType: sectionType,
+      inUse: true,
+      elements: []
+    });
+
+    console.log(`[App] Created ${name} section with ID: ${newSection.id}`);
+  } catch (error) {
+    console.error(`[App] Failed to create ${name} section:`, error);
+  }
+}
+
+// Enhanced onMounted to ensure default sections exist
+onMounted(async () => {
+  await loadResumeData();
+
+  // After loading data, ensure we have default sections
+  setTimeout(() => {
+    ensureDefaultSections();
+  }, 500); // Small delay to ensure data is loaded first
 });
 
 // Event handlers for personal info
 function handlePersonalInfoUpdate(updatedInfo) {
   console.log('Personal info updated:', updatedInfo);
   // Updates happen automatically via v-model
-}
-
-// Event handlers for education items
-function handleEducationAdd(newItem) {
-  console.log('Education item added:', newItem);
-  // Updates already happen automatically via v-model
-}
-
-function handleEducationEdit(editedItem) {
-  console.log('Education item edited:', editedItem);
-  // Updates already happen automatically via v-model
-}
-
-function handleEducationDelete(itemId) {
-  console.log('Education item deleted:', itemId);
-  // Updates already happen automatically via v-model
 }
 
 // Section form handlers
@@ -179,21 +166,75 @@ function addSection() {
     return;
   }
 
-  // Create a new section with the proper sectionType
-  sections.value.push({
-    id: Date.now().toString(),
-    name: name,
-    sectionType: descriptions, // This matches the component name
-    inUse: true,
-    elements: []
-  });
+  try {
+    // Create a new section object for the API
+    const sectionData = {
+      name: name,
+      inUse: true,
+      elements: {}
+    };
 
-  isFormOpen.value = false;
-  console.log(`Added new section: ${name} (type: ${descriptions})`);
+    // Send the new section to the API
+    axios.post('/api/v1/section', sectionData)
+      .then(response => {
+        const newSectionFromApi = response.data;
+
+        // Add the section to the UI with the proper sectionType
+        sections.value.push({
+          id: newSectionFromApi.id,
+          name: newSectionFromApi.name,
+          sectionType: descriptions, // This matches the component name
+          inUse: newSectionFromApi.inUse,
+          elements: []
+        });
+
+        isFormOpen.value = false;
+        console.log(`Added new section: ${name} (type: ${descriptions}), ID: ${newSectionFromApi.id}`);
+      })
+      .catch(error => {
+        console.error('Error adding new section:', error);
+        alert('Failed to add new section. Please try again.');
+      });
+  } catch (error) {
+    console.error('Error adding new section:', error);
+    alert('Failed to add new section. Please try again.');
+  }
 }
 
 function cancelForm() {
   isFormOpen.value = false;
+}
+
+// Function to handle section deletion
+function handleSectionDelete(sectionId) {
+  // Remove the deleted section from the sections array
+  sections.value = sections.value.filter(section => section.id !== sectionId);
+  console.log(`Section with ID ${sectionId} removed from UI`);
+}
+
+// Function to handle education updates with improved logging
+function handleEducationUpdate(sectionId, updatedElements) {
+  console.log(`[App] Updating education elements for section ${sectionId}:`, updatedElements);
+
+  // Find the section
+  const sectionIndex = sections.value.findIndex(s => s.id === sectionId);
+
+  if (sectionIndex !== -1) {
+    console.log(`[App] Found education section at index ${sectionIndex}`);
+
+    // Update the elements while keeping other section properties
+    sections.value[sectionIndex] = {
+      ...sections.value[sectionIndex],
+      elements: [...updatedElements] // Create new array reference
+    };
+
+    // Force Vue reactivity by creating a new array reference for sections
+    sections.value = [...sections.value];
+
+    console.log('[App] Updated education section:', sections.value[sectionIndex]);
+  } else {
+    console.error(`[App] Could not find education section with ID ${sectionId}`);
+  }
 }
 </script>
 
@@ -204,10 +245,6 @@ function cancelForm() {
       <PersonalInfo v-model="personalDetails" title="Personal Information"
         @update:modelValue="handlePersonalInfoUpdate" />
 
-      <!-- Education Component with fixed configuration -->
-      <EducationInfo v-model="educationItems" sectionName="Education" itemName="Education" :startInEditMode="true"
-        :requireLocation="true" @add="handleEducationAdd" @edit="handleEducationEdit" @delete="handleEducationDelete" />
-
       <!-- Other Sections -->
       <template v-if="sections.length === 0">
         <p v-if="!isFormOpen" class="placeholder-message">
@@ -216,9 +253,38 @@ function cancelForm() {
       </template>
 
       <div v-else class="section-items">
+        <!-- Section debug info (uncomment for debugging) -->
+        <div v-if="false" class="section-debug">
+          <p>Total sections: {{ sections.length }}</p>
+          <ul>
+            <li v-for="section in sections" :key="section.id">
+              {{ section.name }} ({{ section.sectionType }}) - ID: {{ section.id || 'MISSING' }}
+            </li>
+          </ul>
+        </div>
+
         <div v-for="section in sections" :key="section.id" class="section-wrapper">
-          <BaseSection :name="section.name" :sectionType="section.sectionType" :elements="section.elements"
-            :inUse="section.inUse" />
+          <!-- Education Section -->
+          <div v-if="section.sectionType === 'EducationElement'" class="education-container">
+            <EducationInfo
+              :sectionName="section.name"
+              :sectionId="section.id"
+              :modelValue="section.elements"
+              @update:modelValue="updatedElements => handleEducationUpdate(section.id, updatedElements)"
+            />
+          </div>
+
+          <!-- Standard BaseSection for other types -->
+          <BaseSection
+            v-else
+            :name="section.name"
+            :sectionType="section.sectionType"
+            :elements="section.elements"
+            :inUse="section.inUse"
+            :id="section.id"
+            @delete="handleSectionDelete"
+            @update:elements="updatedElements => section.elements = updatedElements"
+          />
         </div>
       </div>
     </div>
@@ -466,5 +532,29 @@ label {
 
 .btn-submit:hover {
   background-color: #495057;
+}
+
+.education-container {
+  /* Optional styling for education section wrapper */
+}
+
+.debug-info {
+  background-color: #f8f9fa;
+  border: 1px dashed #adb5bd;
+  color: #6c757d;
+  font-family: monospace;
+  font-size: 0.8em;
+  padding: 8px;
+  margin-bottom: 10px;
+  border-radius: 4px;
+}
+
+.section-debug {
+  background-color: #f8f9fa;
+  border: 1px solid #ddd;
+  padding: 10px;
+  margin-bottom: 15px;
+  font-family: monospace;
+  font-size: 12px;
 }
 </style>

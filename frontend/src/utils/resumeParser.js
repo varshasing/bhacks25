@@ -1,22 +1,32 @@
 /**
  * Parses the API JSON format into the format expected by Vue components
- * @param {Object} apiData - The JSON data from the API
- * @returns {Object} The parsed data with sections as arrays and formatted personal details
+ * Improved section ID handling to ensure proper functionality
  */
 export function parseResumeData(apiData) {
   if (!apiData) return { personalDetails: getEmptyPersonalDetails(), sections: [] };
 
-  return {
+  console.log('[resumeParser] Parsing raw API data:', apiData);
+
+  const parsedData = {
     personalDetails: parsePersonalDetails(apiData.personal_details),
     sections: parseSections(apiData.sections)
   };
+
+  // Log sections with their IDs for debugging
+  console.log('[resumeParser] Parsed sections with IDs:',
+    parsedData.sections.map(s => ({ id: s.id, name: s.name })));
+
+  return parsedData;
 }
 
 /**
  * Parse the personal details from API format to component format
  */
 function parsePersonalDetails(details) {
-  if (!details) return getEmptyPersonalDetails();
+  // Handle empty object case from API
+  if (!details || Object.keys(details).length === 0) {
+    return getEmptyPersonalDetails();
+  }
 
   return {
     name: details.name || '',
@@ -48,34 +58,54 @@ function getEmptyPersonalDetails() {
 
 /**
  * Parse sections object (keyed by ID) into an array of sections
+ * With improved ID handling
  */
 function parseSections(sectionsObj) {
-  if (!sectionsObj) return [];
+  // Handle empty object case from API
+  if (!sectionsObj || Object.keys(sectionsObj).length === 0) {
+    console.log('[resumeParser] No sections found in API data');
+    return [];
+  }
 
-  // Convert object of sections to array
-  return Object.values(sectionsObj).map(section => {
-    return {
-      id: section.id || generateId(),
+  console.log('[resumeParser] Raw sections object:', sectionsObj);
+
+  // Convert object of sections to array - ensure IDs are preserved
+  const sections = Object.entries(sectionsObj).map(([id, section]) => {
+    // Ensure ID is properly set from the object key
+    const parsedSection = {
+      id: id, // Explicitly use the key as ID
       name: section.name || '',
       inUse: section.inUse !== false,
       sectionType: getSectionType(section), // Add section type based on content
       // Convert elements object to array and parse by type
-      elements: parseElements(section.elements || {})
+      elements: parseElements(section.elements || {}, id)
     };
+
+    console.log(`[resumeParser] Parsed section "${section.name}" with ID: ${id}`);
+    return parsedSection;
   });
+
+  return sections;
 }
 
 /**
  * Determine the section type based on its content
  */
 function getSectionType(section) {
-  if (!section.elements) return 'ListElement';
+  if (!section.elements || Object.keys(section.elements).length === 0) {
+    // If no elements, infer from section name
+    const name = section.name ? section.name.toLowerCase() : '';
+    if (name.includes('education')) return 'Education';
+    if (name.includes('experience') || name.includes('work') || name.includes('project')) return 'ExperienceElement';
+    return 'ListElement';
+  }
 
   // Check first element type or use name to determine section type
   const elements = Object.values(section.elements);
   if (elements.length > 0) {
-    if (elements[0].type === 'Education' || elements[0].school) return 'Education';
-    if (elements[0].type === 'Experience' || elements[0].organization || elements[0].title) return 'ExperienceElement';
+    const firstElement = elements[0];
+    if (firstElement.type === 'Education' || firstElement.school) return 'Education';
+    if (firstElement.type === 'Experience' || firstElement.organization || firstElement.company || firstElement.title) return 'ExperienceElement';
   }
 
   // Infer from section name as fallback
@@ -89,21 +119,39 @@ function getSectionType(section) {
 
 /**
  * Parse elements object (keyed by ID) into an array of elements
+ * With improved section ID tracking
  */
-function parseElements(elementsObj) {
-  if (!elementsObj) return [];
+function parseElements(elementsObj, sectionId) {
+  // Handle empty object case from API
+  if (!elementsObj || Object.keys(elementsObj).length === 0) {
+    return [];
+  }
 
-  return Object.values(elementsObj).map(element => {
-    // Determine element type and parse accordingly
-    if (element.type === 'Education' || element.school) {
-      return parseEducationElement(element);
-    } else if (element.type === 'Experience' || element.organization || element.title) {
-      return parseExperienceElement(element);
-    } else {
-      // Default to list element
-      return parseListElement(element);
-    }
+  // Parse each element with its ID from the object key
+  return Object.entries(elementsObj).map(([elementId, element]) => {
+    // Ensure element has its ID
+    element.id = elementId;
+
+    // Add sectionId to each element for API calls
+    const parsedElement = parseElementByType(element);
+    parsedElement.sectionId = sectionId;
+
+    return parsedElement;
   });
+}
+
+/**
+ * Parse element by its type
+ */
+function parseElementByType(element) {
+  if (element.type === 'Education' || element.school) {
+    return parseEducationElement(element);
+  } else if (element.type === 'Experience' || element.organization || element.company || element.title) {
+    return parseExperienceElement(element);
+  } else {
+    // Default to list element
+    return parseListElement(element);
+  }
 }
 
 /**
@@ -120,8 +168,8 @@ function parseEducationElement(element) {
     degree: element.degree || '',
     gpa: element.gpa || '',
     location: element.location || '',
-    startDate: element.start_date || element.startDate || '',
-    endDate: isCurrentlyStudying ? '' : (element.end_date || element.endDate || ''),
+    startDate: element.startDate || element.start_date || '',
+    endDate: isCurrentlyStudying ? '' : (element.endDate || element.end_date || ''),
     currentlyStudying: isCurrentlyStudying,
     classes: element.classes || '',
     isEditing: false // Default not editing
@@ -174,22 +222,47 @@ function generateId() {
 }
 
 /**
- * Extract just the education elements from all sections
- * @param {Array} sections - The parsed sections array
- * @returns {Array} Array of education elements
+ * Extracts education elements from sections
  */
 export function extractEducationElements(sections) {
   const educationElements = [];
 
+  console.log('Extracting education elements from sections:', sections);
+
   sections.forEach(section => {
-    if (section.elements) {
-      const educations = section.elements.filter(el =>
-        el.school !== undefined || (el.type && el.type === 'Education')
-      );
-      educationElements.push(...educations);
+    // Find education section or sections with education elements
+    if (section.name.toLowerCase().includes('education') ||
+        section.elements.some(el => el.type === 'Education' || el.school)) {
+
+      // Process the elements in this section
+      section.elements.forEach(element => {
+        if (element.type === 'Education' || element.school) {
+          // Convert the API format to the component format
+          const educationElement = {
+            id: element.id,
+            school: element.school || '',
+            degree: element.degree || '',
+            location: element.location || '',
+            startDate: element.start_date || '',
+            endDate: element.end_date || '',
+            currentlyStudying: element.end_date === 'Present' || element.endDate === 'Present',
+            gpa: element.gpa || '',
+            classes: element.classes || '',
+            inUse: element.inUse !== undefined ? element.inUse : true,
+            isEditing: false,
+            type: 'Education',
+            // Important: preserve the section ID for API calls
+            sectionId: section.id
+          };
+
+          educationElements.push(educationElement);
+          console.log('Added education element:', educationElement);
+        }
+      });
     }
   });
 
+  console.log('Extracted education elements:', educationElements);
   return educationElements;
 }
 
@@ -213,3 +286,71 @@ export function extractExperienceElements(sections) {
 
   return experienceElements;
 }
+
+/**
+ * Find or create an education section
+ */
+export function findOrCreateEducationSection(sections) {
+  // Try to find an education section
+  let educationSection = sections.find(section =>
+    section.name.toLowerCase().includes('education') ||
+    section.sectionType === 'EducationElement'
+  );
+
+  // If no education section, create one
+  if (!educationSection) {
+    console.log('[resumeParser] Creating new education section');
+
+    educationSection = {
+      id: `education-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      name: 'Education',
+      sectionType: 'EducationElement',
+      inUse: true,
+      elements: []
+    };
+
+    // Add to sections array
+    sections.push(educationSection);
+  } else {
+    // Mark existing as education type
+    educationSection.sectionType = 'EducationElement';
+  }
+
+  return educationSection;
+}
+
+/**
+ * Ensure all sections have valid IDs and correct section types
+ */
+export function validateAndFixSections(sections) {
+  if (!sections || !Array.isArray(sections)) {
+    return [];
+  }
+
+  return sections.map(section => {
+    // Ensure ID exists
+    if (!section.id) {
+      section.id = `section-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+      console.warn(`Generated missing ID for section "${section.name}": ${section.id}`);
+    }
+
+    // Fix section types based on name if not already set
+    if (!section.sectionType) {
+      const name = section.name.toLowerCase();
+      if (name.includes('education')) {
+        section.sectionType = 'EducationElement';
+      } else if (name.includes('experience') || name.includes('work')) {
+        section.sectionType = 'ExperienceElement';
+      } else if (name.includes('project')) {
+        section.sectionType = 'ExperienceElement';
+      } else if (name.includes('skill')) {
+        section.sectionType = 'ListElement';
+      } else {
+        section.sectionType = 'ListElement'; // Default
+      }
+    }
+
+    return section;
+  });
+}
+
