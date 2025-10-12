@@ -15,7 +15,15 @@ class EducationElement(ElementBase):
     location: Optional[str] = None
     start_date: str
     end_date: str
+<<<<<<< HEAD
     classes: Optional[str] = None
+=======
+<<<<<<< HEAD
+    classes: Optional[str] = None
+=======
+    classes: List[str] = []
+>>>>>>> 9dad8daaab9be3b33dfb7ee0c8903a1bf1ea5ef3
+>>>>>>> origin/main
 
 class ExperienceElement(ElementBase):
     type: str = "Experience"
