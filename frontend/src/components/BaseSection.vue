@@ -3,12 +3,13 @@ import { ref, computed, onMounted, useSlots } from 'vue';
 import axios from 'axios';
 import ListElement from './ListElement.vue';
 import ExperienceElement from './ExperienceElement.vue';
+import EducationElement from './EducationElement.vue';
 
 // Define the possible section types
 const SECTION_TYPES = {
   LIST: 'ListElement',
   EXPERIENCE: 'ExperienceElement',
-  EDUCATION: 'EducationElement' // Changed from 'Education' to 'EducationElement'
+  EDUCATION: 'EducationElement'
 };
 
 // Props definition
@@ -58,7 +59,7 @@ const slots = useSlots();
 
 // State
 const elementItems = ref([]);
-const components = { ListElement, ExperienceElement };
+const components = { ListElement, ExperienceElement, EducationElement };
 
 // Computed to determine which element name to display
 const elementName = computed(() => {
@@ -210,6 +211,8 @@ async function addElement() {
       return;
     }
 
+    console.log(`[BaseSection] Creating element. Section type: ${props.sectionType}`);
+
     // Create new element object based on section type
     let newElement;
     let sectionType;
@@ -228,7 +231,7 @@ async function addElement() {
       };
       sectionType = SECTION_TYPES.EXPERIENCE;
     } else if (props.sectionType === SECTION_TYPES.EDUCATION || props.sectionType === 'EducationElement') {
-      // Create an Education Element - use the existing education info format
+      // Create an Education Element - use the same field names as the existing education system
       newElement = {
         type: 'Education',
         school: '',
@@ -241,6 +244,7 @@ async function addElement() {
         inUse: true
       };
       sectionType = SECTION_TYPES.EDUCATION;
+      console.log('[BaseSection] Creating EDUCATION element:', newElement);
     } else {
       // Create a List Element (default)
       newElement = {
@@ -250,9 +254,10 @@ async function addElement() {
         inUse: true
       };
       sectionType = SECTION_TYPES.LIST;
+      console.log('[BaseSection] Creating LIST element (default):', newElement);
     }
 
-    console.log(`[BaseSection] Creating element in section: ${props.id}`);
+    console.log(`[BaseSection] Creating element in section: ${props.id}`, newElement);
 
     // Make API call to create the element
     let response;
@@ -294,21 +299,24 @@ async function addElement() {
         sectionId: props.id
       };
     } else if (sectionType === SECTION_TYPES.EDUCATION) {
-      // Format for existing education component
+      // Format for EducationElement component - map API fields to component fields
       formattedElement = {
         id: newElementFromApi.id,
-        type: 'Education',
-        school: newElementFromApi.school || '',
-        degree: newElementFromApi.degree || '',
-        location: newElementFromApi.location || '',
-        startDate: newElementFromApi.start_date || '',
-        endDate: newElementFromApi.end_date || '',
-        gpa: newElementFromApi.gpa || '',
-        classes: newElementFromApi.classes || '',
-        isEditing: true,
+        sectionType: SECTION_TYPES.EDUCATION,
+        data: {
+          institution: newElementFromApi.school || '',
+          degree: newElementFromApi.degree || '',
+          fieldOfStudy: newElementFromApi.classes || '',
+          location: newElementFromApi.location || '',
+          startDate: newElementFromApi.start_date || '',
+          endDate: newElementFromApi.end_date || '',
+          gpa: newElementFromApi.gpa || '',
+          description: ''
+        },
         inUse: newElementFromApi.inUse,
         sectionId: props.id
       };
+      console.log('[BaseSection] Formatted EDUCATION element:', formattedElement);
     } else {
       formattedElement = {
         id: newElementFromApi.id,
@@ -330,6 +338,23 @@ async function addElement() {
     console.error('[BaseSection] Error creating element:', error);
     alert('Failed to create element. Please try again.');
   }
+}
+
+// Add handlers for education-specific events
+function handleEducationUpdate(updatedData) {
+  console.log('Education updated:', updatedData);
+  // Find and update the education item
+  const index = elementItems.value.findIndex(item => String(item.id) === String(updatedData.id || item.id));
+  if (index !== -1) {
+    // Update the data object
+    elementItems.value[index].data = updatedData;
+    emit('update:elements', elementItems.value);
+  }
+}
+
+async function handleEducationDelete(idToDelete) {
+  // Handle education deletion the same as other elements
+  await handleDeleteItem(idToDelete);
 }
 
 // Ensure handleDataSubmit preserves the section ID when updating elements
@@ -476,9 +501,12 @@ async function handleDeleteItem(idToDelete) {
             :is="components[item.sectionType]"
             :id="item.id"
             :section-id="props.id"
+            :data="item.data || item"
+            @update="handleEducationUpdate"
+            @delete="handleEducationDelete"
             @dataSubmit="handleDataSubmit"
             @deleteItem="handleDeleteItem"
-            v-bind="item"
+            v-bind="item.sectionType !== 'EducationElement' ? item : {}"
           />
         </div>
       </div>

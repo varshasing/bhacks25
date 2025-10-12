@@ -3,7 +3,6 @@ import { ref, onMounted } from 'vue';
 import axios from 'axios';
 import BaseSection from './components/BaseSection.vue';
 import PersonalInfo from './components/sections/PersonalInfo.vue';
-import EducationInfo from './components/sections/EducationInfo.vue';
 import ResumePreview from './components/ResumePreview.vue';
 import { parseResumeData } from './utils/resumeParser.js';
 
@@ -19,7 +18,7 @@ const personalDetails = ref({
   inUse: true
 });
 
-const educationItems = ref([]);
+// Remove the separate educationItems since it should be handled through sections
 const sections = ref([]);
 const isFormOpen = ref(false);
 
@@ -62,7 +61,6 @@ async function loadResumeData() {
     // Handle empty response
     if (!apiResponse || !apiResponse.sections) {
       personalDetails.value = getEmptyPersonalDetails();
-      educationItems.value = [];
       sections.value = [];
       return;
     }
@@ -73,10 +71,7 @@ async function loadResumeData() {
     // Update personal details
     personalDetails.value = parsedData.personalDetails;
 
-    // Extract education items
-    educationItems.value = parsedData.educationItems || [];
-
-    // Update sections (excluding education since it's handled separately)
+    // Update all sections (including education)
     sections.value = parsedData.sections || [];
 
     console.log('[App] Loaded data successfully');
@@ -84,7 +79,6 @@ async function loadResumeData() {
   } catch (error) {
     console.error('[App] Error loading resume data:', error);
     personalDetails.value = getEmptyPersonalDetails();
-    educationItems.value = [];
     sections.value = [];
   }
 }
@@ -100,28 +94,18 @@ function handlePersonalInfoUpdate(updatedInfo) {
   // Updates happen automatically via v-model
 }
 
-// Education event handlers
-function handleEducationAdd(newItem) {
-  educationItems.value.push(newItem);
-}
-
-function handleEducationEdit(index, updatedItem) {
-  educationItems.value[index] = updatedItem;
-}
-
-function handleEducationDelete(index) {
-  educationItems.value.splice(index, 1);
-}
-
 // Section form handlers
 function openForm(descriptions) {
   newSection.value = { name: '', descriptions };
   isFormOpen.value = true;
+  console.log('[App] Opening form with descriptions:', descriptions);
 }
 
 function addSection() {
   const name = newSection.value.name.trim();
   const descriptions = newSection.value.descriptions;
+
+  console.log('[App] Adding section with name:', name, 'descriptions:', descriptions);
 
   if (!name || !descriptions) {
     alert("Please enter a section name and select a section type.");
@@ -141,6 +125,9 @@ function addSection() {
       .then(response => {
         const newSectionFromApi = response.data;
 
+        console.log('[App] API Response:', newSectionFromApi);
+        console.log('[App] Adding section with sectionType:', descriptions);
+
         // Add the section to the UI with the proper sectionType
         sections.value.push({
           id: newSectionFromApi.id,
@@ -151,7 +138,7 @@ function addSection() {
         });
 
         isFormOpen.value = false;
-        console.log(`Added new section: ${name} (type: ${descriptions}), ID: ${newSectionFromApi.id}`);
+        console.log(`[App] Added new section: ${name} (type: ${descriptions}), ID: ${newSectionFromApi.id}`);
       })
       .catch(error => {
         console.error('Error adding new section:', error);
@@ -183,10 +170,10 @@ async function clearResume() {
     }
 
     console.log('Resume cleared successfully');
-    
+
     // Reload the resume data to reflect the cleared state
     await loadResumeData();
-    
+
   } catch (error) {
     console.error('Error clearing resume:', error);
     alert('Failed to clear resume. Please try again.');
@@ -200,7 +187,6 @@ function handleSectionDelete(sectionId) {
   console.log(`Section with ID ${sectionId} removed from UI`);
 }
 
-
 </script>
 
 <template>
@@ -209,25 +195,21 @@ function handleSectionDelete(sectionId) {
       <!-- Header with actions -->
       <div class="panel-header">
         <h2>Resume Builder</h2>
-        <button 
-          @click="clearResume" 
+        <button
+          @click="clearResume"
           class="clear-button"
           title="Clear all resume data"
         >
           Clear Resume
         </button>
       </div>
-      
+
       <div class="sections-list-wrapper">
       <!-- Personal Info Component -->
       <PersonalInfo v-model="personalDetails" title="Personal Information"
         @update:modelValue="handlePersonalInfoUpdate" />
 
-      <!-- Education Component with fixed configuration -->
-      <EducationInfo v-model="educationItems" sectionName="Education" itemName="Education" :startInEditMode="true"
-        :requireLocation="true" @add="handleEducationAdd" @edit="handleEducationEdit" @delete="handleEducationDelete" />
-
-      <!-- Other Sections -->
+      <!-- All Sections (including Education) -->
       <template v-if="sections.length === 0">
         <p v-if="!isFormOpen" class="placeholder-message">
           Click the button below to start creating your resume sections.
@@ -246,7 +228,7 @@ function handleSectionDelete(sectionId) {
         </div>
 
         <div v-for="section in sections" :key="section.id" class="section-wrapper">
-          <!-- Standard BaseSection for all section types -->
+          <!-- Standard BaseSection for all section types including education -->
           <BaseSection
             :name="section.name"
             :sectionType="section.sectionType"
@@ -299,16 +281,16 @@ function handleSectionDelete(sectionId) {
       </div>
     </div>
     </div>
-    
+
     <div class="right-panel">
       <div class="preview-header">
         <h2>Live Preview</h2>
         <p>Jake's Resume Template</p>
       </div>
-      <ResumePreview 
-        :personalDetails="personalDetails" 
-        :educationItems="educationItems" 
-        :sections="sections" 
+      <ResumePreview
+        :personalDetails="personalDetails"
+        :educationItems="[]"
+        :sections="sections"
       />
     </div>
   </div>
@@ -605,7 +587,7 @@ label {
   .app-container {
     flex-direction: column;
   }
-  
+
   .right-panel {
     position: static;
     max-height: none;
