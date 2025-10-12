@@ -1,7 +1,7 @@
 <template>
   <div class="component-card">
     <div class="card-header">
-      <div class="card-title">Personal Information</div>
+      <div class="card-title">{{ title }}</div>
     </div>
 
     <div class="personal-info-item-card">
@@ -11,39 +11,39 @@
 
         <div class="input-group">
           <label>Name <span class="required">*</span></label>
-          <input type="text" v-model="personalInfo.name" placeholder="Full Name" class="form-input" required />
+          <input type="text" v-model="localPersonalDetails.name" placeholder="Full Name" class="form-input" required />
         </div>
 
         <div class="input-row two-cols">
           <div class="input-group">
             <label>Email <span class="required">*</span></label>
-            <input type="email" v-model="personalInfo.email" placeholder="janedoe@gmail.com" class="form-input" required />
+            <input type="email" v-model="localPersonalDetails.email" placeholder="janedoe@gmail.com" class="form-input" required />
           </div>
           <div class="input-group">
             <label>Phone Number <span class="required">*</span></label>
-            <input type="tel" v-model="personalInfo.phone" placeholder="(123) 456-7890" class="form-input" required />
+            <input type="tel" v-model="localPersonalDetails.phone" placeholder="(123) 456-7890" class="form-input" required />
           </div>
         </div>
 
         <div class="input-group">
           <label>Location <span class="required">*</span></label>
-          <input type="text" v-model="personalInfo.location" placeholder="Town/City, State" class="form-input" required />
+          <input type="text" v-model="localPersonalDetails.location" placeholder="Town/City, State" class="form-input" required />
         </div>
 
         <div class="input-row two-cols">
           <div class="input-group">
-            <label>Website Portfolio</label>
-            <input type="url" v-model="personalInfo.portfolio" placeholder="Portfolio URL" class="form-input" />
+            <label>Website</label>
+            <input type="url" v-model="localPersonalDetails.website" placeholder="Website URL" class="form-input" />
           </div>
           <div class="input-group">
             <label>LinkedIn</label>
-            <input type="url" v-model="personalInfo.linkedin" placeholder="LinkedIn URL" class="form-input" />
+            <input type="url" v-model="localPersonalDetails.linkedin" placeholder="LinkedIn URL" class="form-input" />
           </div>
         </div>
 
         <div class="input-group">
           <label>Additional Link</label>
-          <input type="url" v-model="personalInfo.link" placeholder="Additional URL (e.g., GitHub Profile)" class="form-input" />
+          <input type="url" v-model="localPersonalDetails.link" placeholder="Additional URL (e.g., GitHub Profile)" class="form-input" />
         </div>
 
         <div class="form-actions">
@@ -54,28 +54,28 @@
 
       <div v-else>
         <div class="display-header-actions-outside">
-          <input type="checkbox" v-model="personalInfo.inUse" class="display-checkbox" title="Include/Exclude from Resume">
+          <input type="checkbox" v-model="localPersonalDetails.inUse" class="display-checkbox" title="Include/Exclude from Resume">
           <button class="action-btn edit-btn" @click="isEditing = true">✎</button>
         </div>
 
-        <div class="display-mode-card" :class="{ 'is-not-included': !personalInfo.inUse }">
+        <div class="display-mode-card" :class="{ 'is-not-included': !localPersonalDetails.inUse }">
           <div class="display-content">
-            <h4 class="person-name">{{ personalInfo.name }}</h4>
+            <h4 class="person-name">{{ localPersonalDetails.name }}</h4>
 
             <div class="contact-info">
-              <span class="contact-item">{{ personalInfo.email }}</span>
-              <span class="contact-item">{{ personalInfo.phone }}</span>
-              <span class="contact-item">{{ personalInfo.location }}</span>
+              <span class="contact-item">{{ localPersonalDetails.email }}</span>
+              <span class="contact-item">{{ localPersonalDetails.phone }}</span>
+              <span class="contact-item">{{ localPersonalDetails.location }}</span>
             </div>
 
-            <div v-if="personalInfo.portfolio || personalInfo.linkedin || personalInfo.link" class="links-info">
-              <a v-if="personalInfo.portfolio" :href="personalInfo.portfolio" target="_blank" class="link-item">Portfolio</a>
-              <a v-if="personalInfo.linkedin" :href="personalInfo.linkedin" target="_blank" class="link-item">LinkedIn</a>
-              <a v-if="personalInfo.link" :href="personalInfo.link" target="_blank" class="link-item">Additional Link</a>
+            <div v-if="hasLinks" class="links-info">
+              <a v-if="localPersonalDetails.website" :href="localPersonalDetails.website" target="_blank" class="link-item">Website</a>
+              <a v-if="localPersonalDetails.linkedin" :href="localPersonalDetails.linkedin" target="_blank" class="link-item">LinkedIn</a>
+              <a v-if="localPersonalDetails.link" :href="localPersonalDetails.link" target="_blank" class="link-item">Additional Link</a>
             </div>
           </div>
 
-          <div v-if="!personalInfo.inUse" class="not-included-overlay">EXCLUDED</div>
+          <div v-if="!localPersonalDetails.inUse" class="not-included-overlay">EXCLUDED</div>
         </div>
       </div>
 
@@ -84,85 +84,80 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed, watch } from 'vue'
 
-const personalInfo = ref({
-  name: '',
-  email: '',
-  phone: '',
-  portfolio: '',
-  linkedin: '',
-  location: '',
-  link: '',
-  inUse: true
+// Define props according to the schema
+const props = defineProps({
+  modelValue: {
+    type: Object,
+    default: () => ({
+      name: '',
+      phone: '',
+      email: '',
+      location: '',
+      linkedin: '',
+      website: '',
+      link: '',
+      inUse: true
+    })
+  },
+  title: {
+    type: String,
+    default: 'Personal Information'
+  }
 })
 
-const isEditing = ref(true) // Start in edit mode if empty
+// Define emits
+const emit = defineEmits(['update:modelValue'])
+
+// Create a local copy of the personal details to work with
+const localPersonalDetails = ref({ ...props.modelValue })
+
+// Watch for changes in props to update local state
+watch(() => props.modelValue, (newVal) => {
+  if (newVal) {
+    localPersonalDetails.value = { ...newVal }
+  }
+}, { deep: true })
+
+// Determine if this is a new record that should start in edit mode
+const isEditing = ref(!localPersonalDetails.value.name)
+
+// Computed property to check if there are any links to display
+const hasLinks = computed(() => {
+  return localPersonalDetails.value.website ||
+         localPersonalDetails.value.linkedin ||
+         localPersonalDetails.value.link
+})
 
 function handleSubmit() {
-  if (!personalInfo.value.name || !personalInfo.value.email || !personalInfo.value.phone || !personalInfo.value.location) {
+  if (!localPersonalDetails.value.name ||
+      !localPersonalDetails.value.email ||
+      !localPersonalDetails.value.phone ||
+      !localPersonalDetails.value.location) {
     alert("Please fill out all required fields (Name, Email, Phone Number, and Location).");
     return;
   }
 
   isEditing.value = false
-  console.log("Personal info saved:", personalInfo.value)
+  // Emit the updated personal details to parent
+  emit('update:modelValue', { ...localPersonalDetails.value })
+  console.log("Personal info saved:", localPersonalDetails.value)
 }
 
 function cancelEdit() {
-  if (personalInfo.value.name.trim() === '' && personalInfo.value.email.trim() === '') {
+  if (localPersonalDetails.value.name.trim() === '' &&
+      localPersonalDetails.value.email.trim() === '') {
+    // If it's a new record with no data, stay in edit mode
     return
   }
+
+  // Reset to the prop value
+  localPersonalDetails.value = { ...props.modelValue }
   isEditing.value = false
 }
 </script>
 
-<<<<<<< HEAD
-=======
-<template>
-  <div class="personal-info-card">
-    <h2 class="card-title">Personal Information</h2>
-
-    <div class="grid-container">
-      <div class="form-group">
-        <label for="name">Name</label>
-        <input id="name" v-model="personalInfo.name" placeholder="Full Name" />
-      </div>
-
-      <div class="form-group">
-        <label for="email">Email</label>
-        <input id="email" type="email" v-model="personalInfo.email" placeholder="janedoe@gmail.com" />
-      </div>
-
-      <div class="form-group">
-        <label for="phone">Phone Number</label>
-        <input id="phone" v-model="personalInfo.phone" placeholder="(123) 456-7890" />
-      </div>
-
-      <div class="form-group">
-        <label for="location">Location</label>
-        <input id="location" v-model="personalInfo.location" placeholder="Town/City, State" />
-      </div>
-
-      <div class="form-group">
-        <label for="github">Website Portfolio</label>
-        <input id="github" v-model="personalInfo.github" placeholder="Website Portfolio URL" />
-      </div>
-
-      <div class="form-group">
-        <label for="linkedin">LinkedIn</label>
-        <input id="linkedin" v-model="personalInfo.linkedin" placeholder="LinkedIn URL" />
-      </div>
-    </div>
-
-    <div class="form-group">
-        <label for="link">Additional Link</label>
-        <input id="link" v-model="personalInfo.link" placeholder="Additional URL (e.g., GitHub Profile)" />
-      </div>
-    </div>
-</template>
-
->>>>>>> 8fca08d (finished education info section)
 <style scoped>
 /*
 |----------------------------------------------------------
