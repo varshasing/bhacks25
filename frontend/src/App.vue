@@ -1,52 +1,67 @@
 <script setup>
 import { ref } from 'vue';
-// Ensure the path is correct in your project for BaseSection
 import BaseSection from './components/BaseSection.vue';
+// NOTE: Ensure ListElement is imported/available if needed by BaseSection
 
-// State to manage the list of sections
+// State Management
 const sections = ref([]);
+const isFormOpen = ref(false); // State for showing the input form
 
-// State to manage the form visibility and input
-const isFormOpen = ref(false);
-const newSectionName = ref(''); // Only collecting the name
+// FORM STATE: Now collecting both name and type
+const newSection = ref({
+  name: '',
+  type: 'list', // Default used if user skips selection
+});
+
+// Options for the Dropdown Selector (Must match the expected BaseSection 'contentType' prop)
+const sectionOptions = [
+  { type: 'ListElement', label: 'Simple List/Skills' },
+  { type: 'ExperienceElement', label: 'Work/Project Experience' },
+];
 
 // --- Logic ---
 
-// 1. Function to open the input form
-function openForm() {
-    newSectionName.value = ''; // Clear input on open
-    isFormOpen.value = true;
+// 1. Function to open the input form and pre-fill the component type
+function openForm(type) {
+  // Reset name and set the type based on the menu click
+  newSection.value = { name: '', type: type };
+
+  // Close the menu (CSS hover handles visibility, but this ensures state integrity)
+  // isMenuOpen.value = false; // Not needed if using CSS hover
+  isFormOpen.value = true; // Open the input form
 }
 
 // 2. Function to submit the name and add the section
 function addSection() {
-    const name = newSectionName.value.trim();
+  const name = newSection.value.name.trim();
+  const type = newSection.value.type;
 
-    if (!name) {
-        alert("Please enter a section name.");
-        return;
-    }
+  if (!name || !type) {
+    alert("Please enter a section name and select a section type.");
+    return;
+  }
 
-    // Pushes the new object to the array, defining the name prop
-    sections.value.push({
-        id: Date.now(),
-        name: name
-    });
+  sections.value.push({
+    id: Date.now(),
+    name: name,
+    contentType: type // Passes the selected type to BaseSection
+  });
 
-    // Reset state
-    isFormOpen.value = false;
-    console.log(`Added new section: ${name}`);
+  isFormOpen.value = false;
+  console.log(`Added new section: ${name} (Type: ${type})`);
 }
 
-// 3. Function to cancel the form
 function cancelForm() {
-    isFormOpen.value = false;
+  isFormOpen.value = false;
 }
 </script>
 
 <template>
   <div class="page-container">
 
+    <header>
+      <h1>Resume Section Creator</h1>
+    </header>
     <div class="sections-list-wrapper">
       <template v-if="sections.length === 0">
         <p v-if="!isFormOpen" class="placeholder-message">
@@ -55,7 +70,7 @@ function cancelForm() {
       </template>
       <div v-else class="section-items">
         <div v-for="section in sections" :key="section.id" class="section-wrapper">
-          <BaseSection :name="section.name" />
+          <BaseSection :name="section.name" :sectionType="section.contentType" />
         </div>
       </div>
     </div>
@@ -64,15 +79,15 @@ function cancelForm() {
       <h3 class="form-title">Define New Section</h3>
 
       <div class="input-group">
+        <label for="section-type-display">Section Type:</label>
+        <input type="text" :value="sectionOptions.find(opt => opt.type === newSection.type)?.label" class="form-input"
+          disabled>
+      </div>
+
+      <div class="input-group">
         <label for="section-name-input">Section Name:</label>
-        <input
-          id="section-name-input"
-          type="text"
-          v-model="newSectionName"
-          @keyup.enter="addSection"
-          placeholder="e.g., Education, Projects, Skills"
-          class="form-input"
-        />
+        <input id="section-name-input" type="text" v-model="newSection.name" @keyup.enter="addSection"
+          placeholder="e.g., Education, Projects, Skills" class="form-input" />
       </div>
 
       <div class="form-actions">
@@ -82,23 +97,36 @@ function cancelForm() {
     </div>
 
     <div v-else class="bottom-action-bar">
-      <button class="add-button" @click="openForm">
-        <span class="icon">+</span> Define New Section
-      </button>
+      <div class="add-menu-container">
+        <button class="add-button">
+          <span class="icon">+</span> Define New Section
+        </button>
+
+        <div class="dropdown-menu">
+          <div class="dropdown-title">Choose Section Type:</div>
+          <div v-for="option in sectionOptions" :key="option.type" class="dropdown-item" @click="openForm(option.type)">
+            {{ option.label }}
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* GENERAL STYLES */
+/*
+|----------------------------------------------------------
+| GENERAL STYLES (MONOCHROMATIC/CLEAN UI)
+|----------------------------------------------------------
+*/
 .page-container {
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
   max-width: 800px;
   margin: 40px auto;
   padding: 30px;
-  background-color: #ffffff; /* Clean white background */
+  background-color: #ffffff;
   border-radius: 12px;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08); /* Soft shadow */
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
 }
 
 header {
@@ -114,31 +142,27 @@ h1 {
   margin: 0;
 }
 
-.divider {
-    border: 0;
-    height: 1px;
-    background-color: #e9ecef;
-    margin: 30px 0;
-}
-
 .placeholder-message {
-    padding: 30px;
-    text-align: center;
-    color: #6c757d;
-    background-color: #fff;
-    border-radius: 8px;
-    border: 1px dashed #ced4da;
+  padding: 30px;
+  text-align: center;
+  color: #6c757d;
+  background-color: #fff;
+  border-radius: 8px;
+  border: 1px dashed #ced4da;
 }
 
-/* SECTION LIST STYLES */
 .section-items {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 20px;
 }
 
-/* BOTTOM BUTTON STYLES */
+/*
+|----------------------------------------------------------
+| HOVER AND BUTTON STYLES
+|----------------------------------------------------------
+*/
 .bottom-action-bar {
   display: flex;
   justify-content: flex-start;
@@ -146,10 +170,10 @@ h1 {
 }
 
 .add-button {
-  background-color: #ffffff; /* White background */
-  color: #343a40; /* Dark text */
-  border: 1px solid #ced4da; /* Light gray border */
-  border-radius: 6px;
+  background-color: #ffffff;
+  color: #343a40;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
   padding: 10px 25px;
   font-size: 1em;
   font-weight: 500;
@@ -165,26 +189,86 @@ h1 {
   border-color: #adb5bd;
 }
 
-/* FORM STYLES */
+.add-menu-container {
+  position: relative;
+  /* CRUCIAL: Establishes context for the absolute dropdown */
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: 100%;
+  /* Places the menu directly below the button */
+  left: 0;
+  z-index: 20;
+  min-width: 280px;
+  background: #ffffff;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  margin-top: 5px;
+  /* Small gap between button and menu */
+  overflow: hidden;
+
+  /* HIDDEN BY DEFAULT (for the hover effect) */
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition: opacity 0.2s, visibility 0.2s, transform 0.2s;
+}
+
+/* 💡 SHOW ON HOVER 💡 */
+.add-menu-container:hover .dropdown-menu {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.dropdown-title {
+  padding: 10px 15px;
+  font-size: 0.85em;
+  font-weight: 600;
+  color: #6c757d;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.dropdown-item {
+  padding: 10px 15px;
+  font-size: 0.95em;
+  color: #343a40;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.dropdown-item:hover {
+  background-color: #f0f0f0;
+}
+
+
+/*
+|----------------------------------------------------------
+| FORM STYLES (MONOCHROMATIC)
+|----------------------------------------------------------
+*/
 .input-form-container {
   border: 1px solid #ced4da;
-  border-radius: 8px;
-  padding: 25px;
+  border-radius: 4px;
+  padding: 30px;
   margin-bottom: 20px;
-  background-color: #f8f9fa; /* Off-white form background */
+  background-color: #f8f9fa;
 }
 
 .form-title {
   font-size: 1.2em;
   color: #343a40;
+  font-weight: 700;
   border-bottom: 1px solid #e9ecef;
-  padding-bottom: 10px;
+  padding-bottom: 15px;
   margin-top: 0;
-  margin-bottom: 20px;
+  margin-bottom: 25px;
 }
 
 .input-group {
-  margin-bottom: 15px;
+  margin-bottom: 18px;
 }
 
 label {
@@ -192,14 +276,14 @@ label {
   font-size: 0.9em;
   font-weight: 600;
   color: #495057;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
 }
 
 .form-input {
   width: 100%;
   padding: 10px;
   border: 1px solid #ced4da;
-  border-radius: 5px;
+  border-radius: 4px;
   box-sizing: border-box;
   font-size: 1em;
 }
@@ -219,19 +303,19 @@ label {
 
 .btn {
   padding: 10px 20px;
-  border-radius: 6px;
+  border-radius: 4px;
   font-weight: 500;
   cursor: pointer;
 }
 
 .btn-cancel {
-  background-color: #f8f9fa;
-  color: #6c757d;
+  background-color: #ffffff;
+  color: #343a40;
   border: 1px solid #ced4da;
 }
 
 .btn-submit {
-  background-color: #343a40; /* Dark gray submit button */
+  background-color: #343a40;
   color: white;
   border: none;
 }
