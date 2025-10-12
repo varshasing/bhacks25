@@ -1,9 +1,10 @@
 <template>
   <div id="app">
     <nav class="main-nav" v-if="showNav">
-      <div class="nav-brand">
+      <router-link to="/" class="nav-brand">
+        <span class="brand-icon">🚀</span>
         <h2>LaunchPad</h2>
-      </div>
+      </router-link>
       <div class="nav-links">
         <router-link to="/builder" class="nav-link" :class="{ active: $route.path === '/builder' }">
           Resume Builder
@@ -60,10 +61,27 @@ body {
   z-index: 100;
 }
 
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  transition: transform 0.2s;
+}
+
+.nav-brand:hover {
+  transform: scale(1.05);
+}
+
+.brand-icon {
+  font-size: 1.5em;
+}
+
 .nav-brand h2 {
   color: #333;
   font-size: 1.4em;
   font-weight: 600;
+  margin: 0;
 }
 
 .nav-links {
