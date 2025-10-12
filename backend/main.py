@@ -1,8 +1,15 @@
+<<<<<<< HEAD
 from fastapi import FastAPI, HTTPException, status, Response
 from typing import Dict, Union, Any
 from store import STORE
 from models import Resume, Section, Element, InfoElement, ElementBase
 from latex import compile_latex_to_pdf
+=======
+from fastapi import FastAPI, HTTPException, status
+from typing import Dict, Union, Any
+from store import STORE
+from models import Resume, Section, Element, InfoElement, ElementBase
+>>>>>>> 9dad8daaab9be3b33dfb7ee0c8903a1bf1ea5ef3
 
 # Initialize the FastAPI application
 app = FastAPI(title="Launchpad Backend")
@@ -94,6 +101,7 @@ def delete_element(section_id: str, element_id: str):
     except HTTPException as e:
         raise e
         
+<<<<<<< HEAD
     return {"message": "Element deleted successfully."}
 
 # -------------------------------------------------------------
@@ -106,3 +114,6 @@ def generate_pdf(latex_code: str):
     Takes LaTeX code as a string, compiles it to a PDF, and returns the PDF binary.
     """
     return compile_latex_to_pdf(latex_code)
+=======
+    return {"message": "Element deleted successfully."}
+>>>>>>> 9dad8daaab9be3b33dfb7ee0c8903a1bf1ea5ef3
