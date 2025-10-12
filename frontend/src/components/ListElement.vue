@@ -20,24 +20,29 @@
       </div>
     </div>
 
-    <div v-else class="display-mode-card">
-      <div class="display-header-actions">
+    <div v-else>
+      <div class="display-header-actions-outside">
+        <input type="checkbox" v-model="elementData.inUse" class="display-checkbox" title="Include/Exclude from Resume">
         <button class="action-btn edit-btn" @click="isEditing = true">✎</button>
         <button class="action-btn delete-btn-display" @click="handleDelete" title="Delete Item">🗑️</button>
       </div>
 
-      <div class="display-content">
-        <div class="skill-input-container">
-          <div class="display-header">
-            <div class="category-name">{{ elementData.categoryName }}:</div>
+      <div class="display-mode-card" :class="{ 'is-not-included': !elementData.inUse }">
+        <div class="display-content">
+          <div class="skill-input-container">
+            <div class="display-header">
+              <div class="category-name">{{ elementData.categoryName }}:</div>
+            </div>
+            <span v-if="elementData.items && elementData.items.length > 0" class="skill-string">
+              {{ elementData.items }}
+            </span>
+            <span v-else class="no-items-message">
+              No items defined for this category. Click ✎ to edit.
+            </span>
           </div>
-          <span v-if="elementData.items && elementData.items.length > 0" class="skill-string">
-            {{ elementData.items }}
-          </span>
-          <span v-else class="no-items-message">
-            No items defined for this category. Click ✎ to edit.
-          </span>
         </div>
+
+        <div v-if="!elementData.inUse" class="not-included-overlay">EXCLUDED</div>
       </div>
     </div>
 
@@ -53,11 +58,14 @@ const props = defineProps({
   categoryName: { type: String, required: true },
   items: { type: String, required: true },
   id: { type: Number, required: true },
+  inUse: { type: Boolean, default: true },
 });
 
+// 🛑 FIX: Initialize elementData with the inUse prop 🛑
 const elementData = ref({
   categoryName: props.categoryName,
   items: props.items,
+  inUse: props.inUse,
 });
 
 const isEditing = ref(props.categoryName.trim() === '' || props.items.trim() === '');
@@ -68,6 +76,7 @@ function handleSubmit() {
     return;
   }
 
+  // The 'elementData' object now includes 'inUse' and is emitted
   emit('dataSubmit', elementData.value);
   isEditing.value = false;
   console.log(`List item ${props.id} data submitted and displayed.`);
@@ -83,22 +92,16 @@ function handleDelete() {
 <style scoped>
 /*
 |----------------------------------------------------------
-| BASE CONTAINER STYLES
+| BASE CONTAINER STYLES (Matching ExperienceElement.vue)
 |----------------------------------------------------------
 */
 .list-element-container {
-  margin-bottom: 25px;
-  padding: 0;
+  padding: 15px;
+  position: relative;
+  padding-right: 15px;
   border: none;
 }
 
-.element-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-
-}
 
 /*
 |----------------------------------------------------------
@@ -110,6 +113,8 @@ function handleDelete() {
   border-radius: 6px;
   padding: 20px;
   background-color: #f8fcff;
+  margin: -15px;
+  margin-top: 0px;
 }
 
 .form-title {
@@ -190,28 +195,25 @@ label {
 
 /*
 |----------------------------------------------------------
-| DISPLAY MODE STYLES (NEW - Matching ExperienceElement)
+| OUTSIDE ACTION ICONS (Copied from ExperienceElement.vue)
 |----------------------------------------------------------
 */
-.display-mode-card {
-  border: 1px solid #ced4da;
-  border-radius: 6px;
-  background-color: #ffffff;
-  position: relative;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
-
-  /* Added subtle shadow */
-}
-
-/* Actions matching ExperienceElement */
-.display-header-actions {
+.display-header-actions-outside {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  right: -10px;
+  z-index: 10;
   display: flex;
+  flex-direction: column;
   gap: 8px;
   align-items: center;
 
+  top: 50%;
+  transform: translateY(-50%);
+}
+/* 🛑 NEW: Checkbox style 🛑 */
+.display-checkbox {
+    transform: scale(1.2);
+    cursor: pointer;
 }
 
 .action-btn {
@@ -221,6 +223,7 @@ label {
   cursor: pointer;
   font-size: 0.9em;
   transition: color 0.15s;
+  padding: 2px;
 }
 
 .edit-btn:hover {
@@ -231,38 +234,72 @@ label {
   color: #dc3545;
 }
 
-/* Content Styling */
-.display-content {
-  /* Padding-top removed since actions are absolutely positioned */
-  padding-top: 5px;
-  margin-right: 35px;
 
+/*
+|----------------------------------------------------------
+| DISPLAY MODE CARD (Copied from ExperienceElement.vue)
+|----------------------------------------------------------
+*/
+.display-mode-card {
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  padding: 15px;
+  background-color: #ffffff;
+  position: relative;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+  padding-right: 15px;
+}
+/* 🛑 NEW: Overlay/Excluded status styles 🛑 */
+.is-not-included {
+    opacity: 0.6; /* Dim the card slightly */
+}
+
+.not-included-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(255, 255, 255, 0.7);
+    color: #dc3545;
+    font-size: 1.2em;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    pointer-events: none; /* Allows clicks to pass through to the checkbox/buttons */
+    opacity: 0.9;
 }
 
 
-.category-name {
-  color: #495057;
-  font-size: 0.95em;
-  line-height: 1.4;
-  font-weight: 600;
+/* Content Styling (Existing) */
+.display-content {
+  padding-top: 5px;
+}
 
+.category-name {
+  display: block;
+  color: #343a40;
+  font-size: 1.1em;
+  font-weight: 600;
+  margin: 0;
+  margin-bottom: 5px;
 }
 
 .skill-input-container {
-  /* Retained styling for the list itself, but moved inside display-content */
-  border-radius: 4px;
-  padding: 10px 15px;
+  border: none;
+  padding: 0;
   width: 100%;
-  background-color: #ffffff;
-  display: flex;
-  align-items: center;
-  transition: border-color 0.2s ease;
+  display: block;
+  background-color: transparent;
 }
 
 .skill-string {
   color: #495057;
   font-size: 0.95em;
   line-height: 1.4;
+  display: block;
 }
 
 .no-items-message {

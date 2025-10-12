@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
 import ListElement from './ListElement.vue';
 import ExperienceElement from './ExperienceElement.vue';
 
@@ -19,11 +19,15 @@ const props = defineProps({
   sectionType: {
     type: String,
   },
-  element: {
-    type: Object,
-    default: () => ({})
+  elements: {
+    type: Array,
+    default: () => ([])
   },
-  
+  inUse: {
+    type: Boolean,
+    default: true
+  }
+
 });
 
 // --- STATE & COMPUTED ---
@@ -32,10 +36,16 @@ const elementItems = ref([]);
 
 // 🛑 Computed property to determine which element name to display
 const elementName = computed(() =>
-  props.sectionType === SECTION_TYPES.EXPERIENCE ? 'Experience' : 'Element'
+  props.sectionType === SECTION_TYPES.EXPERIENCE ? 'Experience' : 'Elements'
 );
 
-// --- ADD LOGIC (Now pushes empty items, relies on child to open form) ---
+
+onMounted(() => {
+    if (props.elements && props.elements.length > 0) {
+        // We use spread operator to copy the array contents
+        elementItems.value = [...props.elements];
+    }
+});
 
 function addElement() {
   const newId = Date.now();
@@ -44,25 +54,25 @@ function addElement() {
     // Push an Experience Element with empty initial data.
     // ExperienceElement will see this and set isEditing = true.
     elementItems.value.push({
-      type: SECTION_TYPES.EXPERIENCE,
+      sectionType: SECTION_TYPES.EXPERIENCE,
       id: newId,
-      initialCompany: '',
-      initialTitle: '',
-      initialCity: '',
-      initialStart: '',
-      initialEnd: '',
-      initialLink: '',
-      initialDescriptions: [''],
+      organization: '',
+      title: '',
+      location: '',
+      startDate: '',
+      endDate: '',
+      descriptions: [''],
     });
 
   } else {
     // Push a List Element with empty initial data.
     // ListElement will see this and set isEditing = true.
     elementItems.value.push({
-      type: SECTION_TYPES.LIST,
+      sectionType: SECTION_TYPES.LIST,
       id: newId,
       categoryName: '',
       items: '',
+      inUse: true
     });
   }
 };
@@ -95,7 +105,7 @@ function handleDeleteItem(idToDelete) {
     </div>
     <div v-else class="element-list-wrapper">
       <div v-for="item in elementItems" :key="item.id">
-        <component :is="components[item.type]" :id="item.id" @dataSubmit="handleDataSubmit"
+        <component :is="components[item.sectionType]" :id="item.id" @dataSubmit="handleDataSubmit"
           @deleteItem="handleDeleteItem" v-bind="item" />
       </div>
     </div>
@@ -104,7 +114,6 @@ function handleDeleteItem(idToDelete) {
 </template>
 
 <style scoped>
-/* NOTE: STYLES RETAINED FROM ORIGINAL BaseSection.vue */
 
 /* Base container */
 .component-card {
@@ -122,7 +131,9 @@ function handleDeleteItem(idToDelete) {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  margin-left: 15px;
+  font-weight: 600;
+
 }
 
 .card-title {
@@ -136,6 +147,7 @@ function handleDeleteItem(idToDelete) {
   border: 1.5px solid #ddd;
   border-radius: 5px;
   padding: 8px 15px;
+  margin-right: 15px;
   font-size: 0.95em;
   cursor: pointer;
   display: flex;
