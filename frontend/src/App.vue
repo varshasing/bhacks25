@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue';
 import BaseSection from './components/BaseSection.vue';
+import PersonalInfo from './components/sections/PersonalInfo.vue';
+import EducationInfo from './components/sections/EducationInfo.vue';
 // NOTE: Ensure ListElement is imported/available if needed by BaseSection
 
 // State Management
@@ -86,11 +88,16 @@ function cancelForm() {
 
 
     <div class="sections-list-wrapper">
+
+      <PersonalInfo />
+
+    <EducationInfo />
       <template v-if="sections.length === 0">
         <p v-if="!isFormOpen" class="placeholder-message">
           Click the button below to start creating your resume sections.
         </p>
       </template>
+
       <div v-else class="section-items">
         <div v-for="section in sections" :key="section.id" class="section-wrapper">
           <BaseSection :name="section.name" :sectionType="section.sectionType" :elements="section.elements"
