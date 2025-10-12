@@ -188,8 +188,13 @@ onMounted(() => {
   }
 
   if (props.elements && props.elements.length > 0) {
-    // Copy the array contents
-    elementItems.value = [...props.elements];
+    // Copy the array contents and ensure all elements have valid IDs
+    elementItems.value = props.elements.map(element => ({
+      ...element,
+      id: element.id || `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      sectionId: props.id
+    }));
+    console.log(`[BaseSection] Initialized with ${elementItems.value.length} elements`);
   }
 });
 

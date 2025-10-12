@@ -1,10 +1,10 @@
 <script setup>
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, computed } from 'vue';
 import axios from 'axios';
 import BaseSection from './components/BaseSection.vue';
 import PersonalInfo from './components/sections/PersonalInfo.vue';
 import ResumePreview from './components/ResumePreview.vue';
-import { parseResumeData } from './utils/resumeParser.js';
+import { parseResumeData, extractEducationElements } from './utils/resumeParser.js';
 
 // Initialize state
 const personalDetails = ref({
@@ -21,6 +21,17 @@ const personalDetails = ref({
 // Remove the separate educationItems since it should be handled through sections
 const sections = ref([]);
 const isFormOpen = ref(false);
+
+// Computed property to validate sections have proper structure
+const validatedSections = computed(() => {
+  return sections.value.filter(section => {
+    const isValid = section.id && section.name && section.sectionType;
+    if (!isValid) {
+      console.warn(`[App] Invalid section detected:`, section);
+    }
+    return isValid;
+  });
+});
 
 // New section form state
 const newSection = ref({
@@ -59,10 +70,16 @@ async function loadResumeData() {
     console.log('[App] Raw API Response Object:', apiResponse);
 
     // Handle empty response
-    if (!apiResponse || !apiResponse.sections) {
+    if (!apiResponse) {
+      console.warn('[App] Empty API response, initializing with defaults');
       personalDetails.value = getEmptyPersonalDetails();
       sections.value = [];
       return;
+    }
+
+    // Handle case where sections is null/undefined but response exists
+    if (!apiResponse.sections) {
+      apiResponse.sections = {};
     }
 
     // Parse the API data
@@ -134,7 +151,7 @@ function addSection() {
           name: newSectionFromApi.name,
           sectionType: descriptions, // This matches the component name
           inUse: newSectionFromApi.inUse,
-          elements: []
+          elements: Object.values(newSectionFromApi.elements || {}) // Convert to array format
         });
 
         isFormOpen.value = false;
@@ -227,7 +244,7 @@ function handleSectionDelete(sectionId) {
           </ul>
         </div>
 
-        <div v-for="section in sections" :key="section.id" class="section-wrapper">
+        <div v-for="section in validatedSections" :key="section.id" class="section-wrapper">
           <!-- Standard BaseSection for all section types including education -->
           <BaseSection
             :name="section.name"
@@ -289,7 +306,7 @@ function handleSectionDelete(sectionId) {
       </div>
       <ResumePreview
         :personalDetails="personalDetails"
-        :educationItems="[]"
+        :educationItems="extractEducationElements(sections)"
         :sections="sections"
       />
     </div>
@@ -306,13 +323,18 @@ function handleSectionDelete(sectionId) {
   display: flex;
   min-height: 100vh;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  gap: 20px;
+  gap: 30px;
   padding: 20px;
   background-color: #f5f5f5;
+  max-width: 1400px;
+  margin: 0 auto;
+  justify-content: center;
+  align-items: flex-start;
 }
 
 .left-panel {
   flex: 1;
+  width: 100%;
   max-width: 600px;
   background-color: #ffffff;
   border-radius: 12px;
@@ -323,7 +345,8 @@ function handleSectionDelete(sectionId) {
 
 .right-panel {
   flex: 1;
-  max-width: 650px;
+  width: 100%;
+  max-width: 600px;
   background-color: #ffffff;
   border-radius: 12px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
@@ -586,6 +609,14 @@ label {
 @media (max-width: 1200px) {
   .app-container {
     flex-direction: column;
+    max-width: none;
+    padding: 15px;
+  }
+
+  .left-panel,
+  .right-panel {
+    max-width: none;
+    width: 100%;
   }
 
   .right-panel {
@@ -596,5 +627,14 @@ label {
 }
 
 @media (max-width: 768px) {
+  .app-container {
+    gap: 20px;
+    padding: 10px;
+  }
+
+  .left-panel,
+  .right-panel {
+    padding: 20px;
+  }
 }
 </style>

@@ -33,12 +33,10 @@
 
     <!-- Display View -->
     <div v-else class="display-view">
-      <div class="element-actions">
-        <button @click="toggleInclusion" class="action-btn" :title="itemData.inUse ? 'Exclude item' : 'Include item'">
-          {{ itemData.inUse ? '☑' : '☐' }}
-        </button>
+      <div class="display-header-actions-outside">
+        <input type="checkbox" :checked="itemData.inUse" @change="toggleInclusion" class="display-checkbox" title="Include/Exclude item">
         <button @click="toggleEdit" class="action-btn edit-btn" title="Edit item">✎</button>
-        <button @click="handleDelete" class="action-btn delete-btn" title="Delete item">🗑️</button>
+        <button @click="handleDelete" class="action-btn delete-btn-display" title="Delete item">🗑️</button>
       </div>
 
       <div class="content-display">
@@ -240,10 +238,25 @@ function getFormattedItems() {
     .map(item => item.trim())
     .filter(item => item !== '');
 }
+
+// Watch for local changes and emit to parent for live preview
+watch(itemData, (newVal) => {
+  const uiData = {
+    id: newVal.id || props.id,
+    sectionId: props.sectionId,
+    sectionType: 'ListElement',
+    categoryName: newVal.categoryName,
+    items: newVal.items,
+    inUse: newVal.inUse,
+    isEditing: editing.value
+  };
+  emit('dataSubmit', uiData);
+}, { deep: true });
 </script>
 
 <style scoped>
 .list-element {
+    margin-right: 20px;
   position: relative;
   border: 1px solid #e0e0e0;
   border-radius: 6px;
@@ -352,6 +365,23 @@ label {
   position: relative;
 }
 
+.display-header-actions-outside {
+  position: absolute;
+  right: -45px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.display-checkbox {
+  transform: scale(1.2);
+  cursor: pointer;
+}
+
 .element-actions {
   position: absolute;
   top: -8px;
@@ -383,8 +413,17 @@ label {
   color: #dc3545;
 }
 
-.delete-btn:hover {
-  background-color: #f8d7da;
+.delete-btn-display {
+  background: none;
+  border: none;
+  color: #adb5bd;
+  font-size: 1.1em;
+  cursor: pointer;
+  padding: 5px;
+}
+
+.delete-btn-display:hover {
+  color: #dc3545;
 }
 
 .content-display {
