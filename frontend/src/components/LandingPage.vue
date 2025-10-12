@@ -5,6 +5,15 @@
       <div v-for="i in 50" :key="i" class="particle" :style="getParticleStyle(i)"></div>
     </div>
     
+    <!-- Cloud Overlay -->
+    <div class="cloud-overlay" :class="{ active: isLaunching }">
+      <div class="cloud cloud-1"></div>
+      <div class="cloud cloud-2"></div>
+      <div class="cloud cloud-3"></div>
+      <div class="cloud cloud-4"></div>
+      <div class="cloud cloud-5"></div>
+    </div>
+    
     <!-- Hero Section with Rocket Animation -->
     <section class="hero" :class="{ launching: isLaunching }">
       <div class="hero-content" ref="heroContent">
@@ -144,7 +153,7 @@ function navigateToBuilder() {
   // Navigate after the rocket launches
   setTimeout(() => {
     router.push('/builder')
-  }, 1200)
+  }, 2800)
 }
 
 // Enhanced entrance animations
@@ -172,12 +181,7 @@ onMounted(() => {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   overflow-x: hidden;
   position: relative;
-  transition: transform 5s cubic-bezier(0.34, 1.56, 0.64, 1);
   transform-style: preserve-3d;
-}
-
-.landing-page.launching {
-  transform: translateY(-10%);
 }
 
 /* Particle Background */
@@ -210,6 +214,98 @@ onMounted(() => {
   }
 }
 
+/* Cloud Overlay */
+.cloud-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0;
+  transition: opacity 1.5s ease-in;
+}
+
+.cloud-overlay.active {
+  opacity: 1;
+}
+
+.cloud {
+  position: absolute;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.9), rgba(240, 240, 240, 0.7), rgba(255, 255, 255, 0.5));
+  border-radius: 50%;
+  filter: blur(40px);
+  animation: cloudFloat 8s ease-in-out infinite;
+}
+
+.cloud-1 {
+  width: 300px;
+  height: 150px;
+  top: 20%;
+  left: -150px;
+  animation: cloudDriftIn 2s ease-out forwards, cloudFloat 8s ease-in-out infinite 2s;
+}
+
+.cloud-2 {
+  width: 400px;
+  height: 200px;
+  top: 50%;
+  left: -200px;
+  animation: cloudDriftIn 2.2s ease-out 0.3s forwards, cloudFloat 8s ease-in-out infinite 2.2s;
+}
+
+.cloud-3 {
+  width: 350px;
+  height: 180px;
+  top: 70%;
+  left: -180px;
+  animation: cloudDriftIn 2.5s ease-out 0.6s forwards, cloudFloat 8s ease-in-out infinite 2.5s;
+}
+
+.cloud-4 {
+  width: 320px;
+  height: 160px;
+  top: 30%;
+  right: -160px;
+  animation: cloudDriftInRight 2.1s ease-out 0.2s forwards, cloudFloat 8s ease-in-out infinite 2.1s;
+}
+
+.cloud-5 {
+  width: 380px;
+  height: 190px;
+  top: 60%;
+  right: -190px;
+  animation: cloudDriftInRight 2.4s ease-out 0.5s forwards, cloudFloat 8s ease-in-out infinite 2.4s;
+}
+
+@keyframes cloudDriftIn {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(50vw + 150px));
+  }
+}
+
+@keyframes cloudDriftInRight {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(calc(-50vw - 150px));
+  }
+}
+
+@keyframes cloudFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-30px);
+  }
+}
+
 /* Hero Section */
 .hero {
   min-height: 100vh;
@@ -220,11 +316,6 @@ onMounted(() => {
   position: relative;
   gap: 60px;
   z-index: 2;
-  transition: transform 5s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.hero.launching {
-  transform: translateY(-15%);
 }
 
 .hero-content {
@@ -233,7 +324,7 @@ onMounted(() => {
   z-index: 10;
   opacity: 0;
   transform: translateX(-50px);
-  transition: all 1s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 1s cubic-bezier(0.34, 1.56, 0.64, .5);
 }
 
 .hero.launching .hero-content {
@@ -285,11 +376,23 @@ onMounted(() => {
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+  position: relative;
+  animation: ctaPulse 2s ease-in-out infinite;
+}
+
+@keyframes ctaPulse {
+  0%, 100% {
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2), 0 0 0 0 rgba(255, 255, 255, 0.7);
+  }
+  50% {
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2), 0 0 0 15px rgba(255, 255, 255, 0);
+  }
 }
 
 .cta-button:hover:not(:disabled) {
-  transform: translateY(-3px);
+  transform: translateY(-3px) scale(1.05);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+  animation: none;
 }
 
 .cta-button:disabled {
@@ -316,12 +419,7 @@ onMounted(() => {
   align-items: flex-end;
   justify-content: center;
   perspective: 1000px;
-  transition: transform 5s cubic-bezier(0.34, 1.56, 0.64, 1);
   transform-origin: center center;
-}
-
-.rocket-scene.launching {
-  transform: scale(1.05) translateY(-5%);
 }
 
 /* Launch Pad */
@@ -415,13 +513,22 @@ onMounted(() => {
   left: 50%;
   transform: translateX(-50%);
   animation: rocketFloat 4s ease-in-out infinite;
-  transition: all 5s cubic-bezier(0.34, 1.56, 0.64, 1);
   z-index: 5;
 }
 
 .rocket.launching {
-  animation: none;
-  transform: translateX(-50%) translateY(-800px);
+  animation: rocketLaunch 2.8s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+
+@keyframes rocketLaunch {
+  0% {
+    transform: translateX(-50%) translateY(0) scale(1);
+    filter: drop-shadow(0 0 0px rgba(255, 150, 0, 0));
+  }
+  100% {
+    transform: translateX(-50%) translateY(-550px) scale(0.6);
+    filter: drop-shadow(0 0 40px rgba(255, 150, 0, 0.9));
+  }
 }
 
 @keyframes rocketFloat {
