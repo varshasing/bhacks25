@@ -15,8 +15,14 @@ class InMemoryStore:
         self.resume: Resume = self._initialize_resume()
 
     def _initialize_resume(self) -> Resume:
-        """Helper to create a fresh, blank Resume object."""
-        return Resume(sections={}, personal_details=InfoElement())
+        """Helper to create a fresh Resume object with default sections."""
+        default_sections = {
+            str(uuid.uuid4()): Section(name="Education", inUse=True, elements={}),
+            str(uuid.uuid4()): Section(name="Work Experience", inUse=True, elements={}),
+            str(uuid.uuid4()): Section(name="Projects", inUse=True, elements={}),
+            str(uuid.uuid4()): Section(name="Skills", inUse=True, elements={})
+        }
+        return Resume(sections=default_sections, personal_details=InfoElement())
     
 # -------------------------------------------------------------
 # 1. RESUME OPERATIONS
