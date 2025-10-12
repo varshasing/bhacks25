@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field, HttpUrl
 
 class ElementBase(BaseModel):
     id: Optional[str] = None
-    in_use: bool = True
+    inUse: bool = True
     # Discriminator field used by Pydantic/FastAPI
     type: str = Field(..., title="Element Type") 
 
@@ -36,7 +36,7 @@ class ProjectElement(ElementBase):
 
 class ListElement(ElementBase):
     type: str = "List"
-    category_name: str
+    categoryName: str
     items: str # Single string for comma-separated items
 
 Element = Union[
@@ -49,13 +49,14 @@ Element = Union[
 class Section(BaseModel):
     id: Optional[str] = None
     name: str
-    in_use: bool = True
+    inUse: bool = True
     elements: Dict[str, Element] = {}
 
 class InfoElement(BaseModel):
     name: Optional[str] = None
     phone: Optional[str] = None
     email: Optional[str] = None
+    location: Optional[str] = None
     linkedin: Optional[str] = None
     website: Optional[str] = None
     link: Optional[str] = None
