@@ -15,7 +15,7 @@ class EducationElement(ElementBase):
     location: Optional[str] = None
     start_date: str
     end_date: str
-    classes: List[str] = []
+    classes: Optional[str] = None
 
 class ExperienceElement(ElementBase):
     type: str = "Experience"
