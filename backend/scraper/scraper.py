@@ -17,6 +17,7 @@ def get_job_description_from_url(url: str) -> Optional[str]:
         try:
             if s.can_handle(url):
                 job = s.scrape(url)  # should return JobContent model with .description
+                print(f"Scraped job title: {job.title} at {job.company}")
                 return job.description
         except Exception as e:
             print(f"Scraper error for {url}: {e}")

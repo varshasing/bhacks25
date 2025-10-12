@@ -6,8 +6,8 @@ from typing import List, Dict, Any
 
 from google import genai
 
-from backend.store import STORE
-from backend.models import ProjectElement, ExperienceElement, Element
+from store import STORE
+from models import ProjectElement, ExperienceElement, Element
 
 load_dotenv()
 API_KEY = os.getenv("GOOGLE_API_KEY")  # set this in .env
@@ -149,8 +149,8 @@ def rank_and_update_store(job_description: str, top_n: int = 3) -> List[str]:
     """
     1) Collect projects & experiences from STORE
     2) Ask Gemini to pick top_n IDs
-    3) Update STORE.resume elements' in_use flags (True for top_n, False otherwise)
-    4) Update section-level in_use flags
+    3) Update STORE.resume elements' inUse flags (True for top_n, False otherwise)
+    4) Update section-level inUse flags
     5) Return the list of selected IDs
     """
     items = _collect_items()
@@ -160,16 +160,16 @@ def rank_and_update_store(job_description: str, top_n: int = 3) -> List[str]:
     # Only keep up to top_n (model might return more/less)
     selected_ids = selected_ids[:top_n]
 
-    # Update STORE element-level in_use flags
+    # Update STORE element-level inUse flags
     resume = STORE.resume
     for section_key, section in resume.sections.items():
         for el_id, element in section.elements.items():
             if getattr(element, "type", "").lower() in ("project", "experience"):
-                if not hasattr(element, "in_use"):
-                    element.in_use = False
-                element.in_use = el_id in selected_ids
+                if not hasattr(element, "inUse"):
+                    element.inUse = False
+                element.inUse = el_id in selected_ids
 
-    # Update section-level in_use for only Experience/Project sections
+    # Update section-level inUse for only Experience/Project sections
     for section_key, section in resume.sections.items():
         # Check if this section contains any elements of type Experience or Project
         relevant_elements = [
@@ -178,8 +178,8 @@ def rank_and_update_store(job_description: str, top_n: int = 3) -> List[str]:
             if getattr(element, "type", "").lower() in ("project", "experience")
         ]
         if relevant_elements:
-            # Set section in_use True if any relevant element is in_use
-            section.in_use = any(getattr(el, "in_use", False) for el in relevant_elements)
-        # else: leave section.in_use unchanged (e.g., Skills, Education)    
+            # Set section inUse True if any relevant element is inUse
+            section.inUse = any(getattr(el, "inUse", False) for el in relevant_elements)
+        # else: leave section.inUse unchanged (e.g., Skills, Education)    
 
     return selected_ids

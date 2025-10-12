@@ -1,7 +1,7 @@
 # backend/scorer.py
 import json
 from typing import List
-from backend.scraper.scraper import JobContent
+from scraper.scraper import JobContent
 
 # Example Element structure
 class ResumeElement:

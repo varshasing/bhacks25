@@ -1,5 +1,5 @@
-from backend.store import STORE
-from backend.models import (
+from store import STORE
+from models import (
     InfoElement,
     Section,
     ExperienceElement,
@@ -23,7 +23,7 @@ def populate_canned_resume():
     STORE.update_personal_details(info)
 
     # --- Experience Section ---
-    exp_section = Section(name="Experience", in_use=True)
+    exp_section = Section(name="Experience", inUse=True)
     exp_section = STORE.add_section(exp_section)
 
     exp1 = ExperienceElement(
@@ -56,7 +56,7 @@ def populate_canned_resume():
     STORE.add_element(exp_section.id, exp2)
 
     # --- Projects Section ---
-    proj_section = Section(name="Projects", in_use=True)
+    proj_section = Section(name="Projects", inUse=True)
     proj_section = STORE.add_section(proj_section)
 
     proj1 = ProjectElement(
@@ -86,12 +86,12 @@ def populate_canned_resume():
     STORE.add_element(proj_section.id, proj2)
 
     # --- Skills Section ---
-    skills_section = Section(name="Skills", in_use=True)
+    skills_section = Section(name="Skills", inUse=True)
     skills_section = STORE.add_section(skills_section)
 
     skills = ListElement(
         type="List",
-        category_name="Languages",
+        categoryName="Languages",
         items="Go, Python, C++, SQL, JavaScript"
     )
     STORE.add_element(skills_section.id, skills)

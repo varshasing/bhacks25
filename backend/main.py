@@ -6,10 +6,12 @@ from models import Resume, Section, Element, InfoElement, ElementBase, GenerateR
 from latex import compile_latex_to_pdf
 from pydantic import BaseModel
 from fastapi import FastAPI, HTTPException
-from backend.gemini import rank_and_update_store
-from backend.scraper.scraper import get_job_description_from_url
-from backend.canned_resume import populate_canned_resume
-from backend.store import STORE
+from gemini import rank_and_update_store
+from scraper.scraper import get_job_description_from_url
+from canned_resume import populate_canned_resume
+
+import os, sys
+
 
 
 # Initialize the FastAPI application
@@ -121,7 +123,7 @@ def generate_pdf(latex_code: str):
 def generate_ranked_resume(payload: GenerateResumeRequest):
     """
     Evaluates Experience and Project elements using the job description from the given URL.
-    Updates in_use flags for elements and relevant sections. Other sections remain unchanged.
+    Updates inUse flags for elements and relevant sections. Other sections remain unchanged.
     """
     job_url = payload.job_url
 
@@ -130,7 +132,7 @@ def generate_ranked_resume(payload: GenerateResumeRequest):
 
     # 1. Scrape job description
     try:
-        from backend.scraper.scraper import get_job_description_from_url
+        from scraper.scraper import get_job_description_from_url
         job_desc = get_job_description_from_url(job_url)
         if not job_desc:
             raise HTTPException(
@@ -140,12 +142,12 @@ def generate_ranked_resume(payload: GenerateResumeRequest):
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error scraping job description: {str(e)}"
+        detail=f"Import failed: {e}. sys.path={sys.path}, cwd={os.getcwd()}"
         )
 
     # 2. Rank and update STORE (hard-coded top_n, e.g., 2)
     try:
-        from backend.ranking.gemini_ranker import rank_and_update_store
+        from ranking.gemini_ranker import rank_and_update_store
         rank_and_update_store(job_desc, top_n=2)
     except Exception as e:
         raise HTTPException(

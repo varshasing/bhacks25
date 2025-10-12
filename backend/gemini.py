@@ -1,8 +1,8 @@
 # backend/gemini.py
-from backend.canned_resume import populate_canned_resume
-from backend.scraper.scraper import get_job_description_from_url  # we'll define this helper next
-from backend.ranking.gemini_ranker import rank_and_update_store
-from backend.store import STORE
+from canned_resume import populate_canned_resume
+from scraper.scraper import get_job_description_from_url  # we'll define this helper next
+from ranking.gemini_ranker import rank_and_update_store
+from store import STORE
 import sys
 
 def run(url: str):
@@ -21,7 +21,7 @@ def run(url: str):
     selected = rank_and_update_store(job_desc, top_n=2)
 
     print("Selected top IDs:", selected)
-    print("Updated resume (showing in_use flags):")
+    print("Updated resume (showing inUse flags):")
     print(STORE.resume.model_dump_json(indent=2))
 
 if __name__ == "__main__":
