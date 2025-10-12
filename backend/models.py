@@ -1,5 +1,5 @@
 from typing import List, Dict, Optional, Any, Union
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, HttpUrl
 
 class ElementBase(BaseModel):
     id: Optional[str] = None
@@ -25,6 +25,7 @@ class ExperienceElement(ElementBase):
     start_date: str
     end_date: str
     descriptions: List[str] = []
+    feedback: Optional[str] = None
 
 class ProjectElement(ElementBase):
     type: str = "Project"
@@ -33,6 +34,7 @@ class ProjectElement(ElementBase):
     end_date: str
     descriptions: List[str] = []
     link: Optional[str] = None
+    feedback: Optional[str] = None
 
 class ListElement(ElementBase):
     type: str = "List"
@@ -63,6 +65,9 @@ class InfoElement(BaseModel):
     linkedin: Optional[str] = None
     website: Optional[str] = None
     link: Optional[str] = None
+
+class GenerateResumeRequest(BaseModel):
+    job_url: str
     
 class Resume(BaseModel):
     sections: Dict[str, Section] = {}

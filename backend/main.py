@@ -1,8 +1,19 @@
 from fastapi import FastAPI, HTTPException, status, Response
 from typing import Dict, Union, Any
+
 from store import STORE
-from models import Resume, Section, Element, InfoElement, ElementBase, LaTeXRequest
+from models import Resume, Section, Element, InfoElement, ElementBase, GenerateResumeRequest, LaTeXRequest
 from latex import compile_latex_to_pdf
+from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from gemini import rank_and_update_store
+from scraper.scraper import get_job_description_from_url
+from canned_resume import populate_canned_resume
+from ranking.gemini_feedback import generate_feedback
+
+import os, sys
+
+
 
 # Initialize the FastAPI application
 app = FastAPI(title="Launchpad Backend")
@@ -106,3 +117,64 @@ def generate_pdf(request: LaTeXRequest):
     Takes LaTeX code in the request body, compiles it to a PDF, and returns the PDF binary.
     """
     return compile_latex_to_pdf(request.latex_code)
+# --------------------------
+# 5. GENERATE / RANK RESUME
+# --------------------------
+@app.put("/api/v1/generateResume", response_model=Resume)
+def generate_ranked_resume(payload: GenerateResumeRequest):
+    """
+    Evaluates Experience and Project elements using the job description from the given URL.
+    Updates inUse flags for elements and relevant sections. Other sections remain unchanged.
+    """
+    job_url = payload.job_url
+
+    # use this when testing functionality without manually entering resume
+    populate_canned_resume()
+
+    # 1. Scrape job description
+    try:
+        from scraper.scraper import get_job_description_from_url
+        job_desc = get_job_description_from_url(job_url)
+        if not job_desc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Failed to scrape job description from URL: {job_url}"
+            )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        detail=f"Import failed: {e}. sys.path={sys.path}, cwd={os.getcwd()}"
+        )
+
+    # 2. Rank and update STORE (hard-coded top_n, e.g., 2)
+    try:
+        from ranking.gemini_ranker import rank_and_update_store
+        rank_and_update_store(job_desc, top_n=2)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error ranking resume elements: {str(e)}"
+        )
+
+    # 3. Return full resume object
+    return STORE.resume
+
+# --------------------------
+# 6. RESUME FEEDBACK (STAR Evaluation)
+# --------------------------
+@app.put("/api/v1/feedback", response_model=Resume)
+def generate_resume_feedback():
+    """
+    Generates per-element and overall feedback using Gemini.
+    Updates each Experience and Project entry with short feedback text,
+    and adds an overall_feedback summary to the resume.
+    """
+    try:
+        overall_feedback = generate_feedback()
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error generating feedback: {str(e)}"
+        )
+
+    return STORE.resume
