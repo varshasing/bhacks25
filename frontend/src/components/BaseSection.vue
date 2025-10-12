@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, useSlots } from 'vue';
+import { ref, computed, onMounted, useSlots, watch } from 'vue';
 import axios from 'axios';
 import ListElement from './ListElement.vue';
 import ExperienceElement from './ExperienceElement.vue';
@@ -59,11 +59,7 @@ const slots = useSlots();
 
 // State
 const elementItems = ref([]);
-const components = {
-  ListElement,
-  ExperienceElement,
-  EducationInfo
-};
+
 
 // Computed to determine which element name to display
 const elementName = computed(() => {
@@ -73,7 +69,6 @@ const elementName = computed(() => {
 });
 
 // Using the element slot
-const hasElementSlot = computed(() => !!slots.element);
 
 // State for section metadata editing
 const isEditing = ref(false);
@@ -340,7 +335,7 @@ async function addElement() {
 
 // Ensure handleDataSubmit preserves the section ID when updating elements
 function handleDataSubmit(submittedData) {
-  console.log("Element data submitted:", submittedData);
+  console.log("[BaseSection] Element data submitted:", submittedData);
 
   // Make sure we have an ID
   if (!submittedData.id && submittedData.id !== 0) {
@@ -355,15 +350,31 @@ function handleDataSubmit(submittedData) {
     // Ensure the section ID is preserved
     submittedData.sectionId = props.id;
 
+    // For education elements, ensure they have the right sectionType for ResumePreview
+    if (props.sectionType === 'EducationElement' && submittedData.school !== undefined) {
+      submittedData.sectionType = 'EducationElement';
+    }
+
     // Update the element in the array
-    elementItems.value[index] = submittedData;
-    console.log(`Updated element at index ${index}:`, elementItems.value[index]);
+    elementItems.value[index] = { ...submittedData };
+    console.log(`[BaseSection] Updated element at index ${index}:`, elementItems.value[index]);
+
+    // Force Vue reactivity
+    elementItems.value = [...elementItems.value];
   } else {
     console.warn(`Could not find element with ID ${submittedData.id} to update`);
+    // Add the element if it doesn't exist
+    submittedData.sectionId = props.id;
+    if (props.sectionType === 'EducationElement' && submittedData.school !== undefined) {
+      submittedData.sectionType = 'EducationElement';
+    }
+    elementItems.value.push({ ...submittedData });
+    console.log(`[BaseSection] Added new element:`, submittedData);
   }
 
-  // Emit the updated elements array to the parent
-  emit('update:elements', elementItems.value);
+  // CRITICAL: Always emit the updated elements array to the parent for live preview
+  console.log(`[BaseSection] Emitting updated elements for section ${props.id}:`, elementItems.value);
+  emit('update:elements', [...elementItems.value]);
 }
 
 // Ensure handleDeleteItem calls the API before removing from local state
@@ -407,85 +418,110 @@ async function handleDeleteItem(idToDelete) {
 <template>
   <div class="component-card" :class="{ 'is-excluded': !isIncluded }">
     <div class="card-header">
-      <!-- Edit Mode -->
-      <div v-if="isEditing" class="section-edit-form">
-        <input
-          type="text"
-          v-model="sectionName"
-          class="section-name-input"
-          placeholder="Section Name"
-          @keyup.enter="saveSection"
-        />
-        <div class="edit-actions">
-          <button @click="cancelEdit" class="btn cancel-btn">Cancel</button>
-          <button
-            @click="saveSection"
-            class="btn save-btn"
-            :disabled="isUpdating"
-          >
-            <span v-if="isUpdating" class="loading-spinner"></span>
-            Save
-          </button>
-        </div>
-        <div v-if="updateError" class="update-error">{{ updateError }}</div>
-      </div>
-
-      <!-- Display Mode -->
-      <div v-else class="section-header-content">
+      <div class="section-header-content">
         <div class="section-title-with-controls">
-          <div class="inclusion-toggle">
+          <div v-if="!isEditing" class="inclusion-toggle">
             <button
               @click="toggleInclusion"
               class="toggle-btn"
-              :title="isIncluded ? 'Exclude Section' : 'Include Section'"
-              :disabled="isUpdating"
-              :class="{ 'excluded': !isIncluded }"
+              :class="{ excluded: !isIncluded }"
+              :title="isIncluded ? 'Exclude from resume' : 'Include in resume'"
             >
               <span class="toggle-icon">{{ isIncluded ? '☑' : '☐' }}</span>
             </button>
           </div>
-          <h2 class="section-title">{{ sectionName }}</h2>
-          <button @click="toggleEdit" class="edit-btn" title="Edit Section Name">
-            <span class="edit-icon">✎</span>
+
+          <h3 class="section-title">{{ isEditing ? '' : sectionName }}</h3>
+
+          <button v-if="!isEditing" @click="toggleEdit" class="edit-btn" title="Edit section name">
+            <span>✎</span>
           </button>
         </div>
 
         <div class="section-controls">
-          <span v-if="!isIncluded" class="exclusion-badge">Excluded</span>
-          <button class="delete-button" @click="deleteSection" :disabled="isUpdating" title="Delete Section">
+          <button
+            v-if="!isEditing"
+            @click="addElement"
+            class="add-button"
+            :disabled="isUpdating"
+          >
+            <span class="icon">+</span>
+            Add {{ elementName }}
+          </button>
+
+          <button
+            v-if="!isEditing"
+            @click="deleteSection"
+            class="delete-button"
+            :disabled="isUpdating"
+            :title="`Delete ${sectionName} section`"
+          >
             <span class="delete-icon">🗑️</span>
           </button>
-          <button class="add-button" @click="addElement">
-            <span class="icon">+</span> {{ addButtonText || `Add ${elementName}` }}
+        </div>
+      </div>
+
+      <!-- Section Edit Form -->
+      <div v-if="isEditing" class="section-edit-form">
+        <input
+          v-model="sectionName"
+          type="text"
+          class="section-name-input"
+          placeholder="Enter section name"
+          @keyup.enter="saveSection"
+        />
+        <div class="edit-actions">
+          <button @click="cancelEdit" class="btn cancel-btn" :disabled="isUpdating">
+            Cancel
+          </button>
+          <button @click="saveSection" class="btn save-btn" :disabled="isUpdating">
+            {{ isUpdating ? 'Saving...' : 'Save' }}
           </button>
         </div>
       </div>
+
+      <div v-if="updateError" class="error-message">{{ updateError }}</div>
     </div>
 
-    <!-- Content area -->
     <div class="section-content" :class="{ 'content-excluded': !isIncluded }">
-      <div v-if="(elementItems.length === 0 && !hasElementSlot) || (props.elements.length === 0 && hasElementSlot)" class="no-element-message">
-        Click "{{ addButtonText || `Add ${elementName}` }}" to get started!
+      <div v-if="elementItems.length === 0" class="no-element-message">
+        <p>No {{ elementName.toLowerCase() }} entries yet.</p>
+        <p>Click "Add {{ elementName }}" to get started.</p>
       </div>
 
-      <!-- Use the slot for custom elements when provided (like Education) -->
-      <div v-if="hasElementSlot" class="element-list-wrapper">
-        <div v-for="(element, index) in props.elements" :key="element.id">
-          <slot name="element" :element="element" :index="index"></slot>
-        </div>
-      </div>
-
-      <!-- Use the built-in components for standard elements -->
       <div v-else class="element-list-wrapper">
-        <div v-for="item in elementItems" :key="item.id">
-          <component
-            :is="components[item.sectionType] || 'ListElement'"
-            v-bind="item"
-            :section-id="props.id"
+        <!-- Education Elements -->
+        <template v-if="props.sectionType === 'EducationElement'">
+          <EducationInfo
+            v-for="element in elementItems"
+            :key="element.id"
+            v-bind="element"
             @dataSubmit="handleDataSubmit"
             @deleteItem="handleDeleteItem"
           />
-        </div>
+        </template>
+
+        <!-- Experience Elements -->
+        <template v-else-if="props.sectionType === 'ExperienceElement'">
+          <ExperienceElement
+            v-for="element in elementItems"
+            :key="element.id"
+            v-bind="element"
+            @dataSubmit="handleDataSubmit"
+            @deleteItem="handleDeleteItem"
+          />
+        </template>
+
+        <!-- List Elements -->
+        <template v-else>
+          <ListElement
+            v-for="element in elementItems"
+            :key="element.id"
+            v-bind="element"
+            @dataSubmit="handleDataSubmit"
+            @deleteItem="handleDeleteItem"
+          />
+        </template>
       </div>
     </div>
   </div>

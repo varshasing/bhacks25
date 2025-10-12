@@ -1,143 +1,170 @@
 <template>
-  <div class="education-card">
-    <!-- Header with school name and edit button -->
-    <div class="education-header">
-      <div class="school-title">{{ school || 'New Education Entry' }}</div>
-      <button
-        v-if="!isEditing"
-        @click="startEdit"
-        class="edit-button"
-        title="Edit Education"
-      >
-        Edit
-      </button>
-    </div>
+  <div class="education-item-card">
 
-    <!-- Display Mode -->
-    <div v-if="!isEditing" class="education-display">
-      <div class="education-summary">
-        <div class="degree-field">
-          <span class="degree">{{ degree || 'Degree not specified' }}</span>
-        </div>
-        <div class="location-dates">
-          <span class="location">{{ location || 'Location not specified' }}</span>
-          <span v-if="location && (startDate || endDate)" class="separator">•</span>
-          <span class="dates">{{ formatDateRange(startDate, endDate) }}</span>
-        </div>
-        <div v-if="gpa" class="gpa-info">
-          <span class="gpa-label">GPA:</span>
-          <span class="gpa-value">{{ gpa }}</span>
-        </div>
-        <div v-if="classes" class="classes-info">
-          <strong>Relevant Classes:</strong> {{ classes }}
-        </div>
+    <form v-if="isEditing" @submit.prevent="saveEducation" class="input-form-container">
+
+      <h3 class="form-title">Edit Education Element</h3>
+
+      <div class="top-actions-row">
+        <label class="checkbox-label">
+          <input type="checkbox" v-model="editData.inUse">
+          Include in resume
+        </label>
+        <button type="button" class="delete-btn" @click="deleteEducation" title="Delete Item">
+          <span class="icon">🗑️</span>
+        </button>
       </div>
-    </div>
 
-    <!-- Edit Mode -->
-    <div v-else class="education-edit-form">
-      <div class="form-group">
-        <label class="field-label">School or Institution <span class="required">*</span></label>
+      <div class="input-group">
+        <label>School/Institution <span class="required">*</span></label>
         <input
-          v-model="editData.school"
+          :value="editData.school"
+          @input="updateEducationField('school', $event.target.value)"
           type="text"
-          class="field-input"
-          placeholder="University/School name"
+          class="form-input"
+          placeholder="University or Institution name"
           required
         >
       </div>
 
-      <div class="form-row">
-        <div class="form-group">
-          <label class="field-label">Degree <span class="required">*</span></label>
+      <div class="input-group">
+        <label>Degree <span class="required">*</span></label>
+        <input
+          :value="editData.degree"
+          @input="updateEducationField('degree', $event.target.value)"
+          type="text"
+          class="form-input"
+          placeholder="Bachelor of Science in Computer Science"
+          required
+        >
+      </div>
+
+      <div class="input-row three-cols">
+        <div class="input-group">
+          <label>Location</label>
           <input
-            v-model="editData.degree"
+            :value="editData.location"
+            @input="updateEducationField('location', $event.target.value)"
             type="text"
-            class="field-input"
-            placeholder="Bachelor of Science"
-            required
-          >
-        </div>
-        <div class="form-group">
-          <label class="field-label">Location</label>
-          <input
-            v-model="editData.location"
-            type="text"
-            class="field-input"
+            class="form-input"
             placeholder="City, State"
           >
         </div>
-      </div>
-
-      <div class="form-row">
-        <div class="form-group">
-          <label class="field-label">Start Date</label>
+        <div class="input-group">
+          <label>Start Date</label>
           <input
-            v-model="editData.startDate"
-            type="date"
-            class="field-input"
+            :value="editData.startDate"
+            @input="updateEducationField('startDate', $event.target.value)"
+            type="text"
+            class="form-input"
+            placeholder="e.g., Aug 2020"
           >
         </div>
-        <div class="form-group">
-          <label class="field-label">End Date</label>
+        <div class="input-group">
+          <label>End Date</label>
           <input
-            v-model="editData.endDate"
-            type="date"
-            class="field-input"
+            :value="editData.endDate"
+            @input="updateEducationField('endDate', $event.target.value)"
+            type="text"
+            class="form-input"
+            placeholder="e.g., May 2024"
             :disabled="editData.currentlyStudying"
           >
         </div>
       </div>
 
-      <div class="form-row">
-        <div class="form-group">
-          <label class="field-label">GPA</label>
+      <div class="input-group">
+        <label class="checkbox-label">
           <input
-            v-model="editData.gpa"
-            type="text"
-            class="field-input"
-            placeholder="3.75"
+            type="checkbox"
+            :checked="editData.currentlyStudying"
+            @change="handleCurrentlyStudyingChange($event.target.checked)"
           >
-        </div>
-        <div class="form-group">
-          <label class="checkbox-label">
-            <input
-              v-model="editData.currentlyStudying"
-              type="checkbox"
-            >
-            Currently Studying
-          </label>
-        </div>
+          Currently studying here
+        </label>
       </div>
 
-      <div class="form-group">
-        <label class="field-label">Relevant Classes</label>
+      <div class="input-row two-cols">
+        <div class="input-group">
+          <label>GPA</label>
+          <input
+            :value="editData.gpa"
+            @input="updateEducationField('gpa', $event.target.value)"
+            type="text"
+            class="form-input"
+            placeholder="3.85"
+          >
+        </div>
+        <div class="grid-spacer"></div>
+      </div>
+
+      <div class="input-group">
+        <label>Relevant Coursework</label>
         <textarea
-          v-model="editData.classes"
-          class="field-textarea"
+          :value="editData.classes"
+          @input="updateEducationField('classes', $event.target.value)"
+          class="form-textarea"
           rows="3"
-          placeholder="Data Structures, Algorithms, Web Development"
+          placeholder="Data Structures, Algorithms, Software Engineering..."
         ></textarea>
       </div>
 
-      <!-- Action Buttons -->
       <div class="form-actions">
-        <button @click="cancelEdit" class="btn btn-cancel" :disabled="isUpdating">
+        <button type="button" class="btn btn-cancel" @click="cancelEdit" :disabled="isUpdating">
           Cancel
         </button>
-        <button @click="deleteEducation" class="btn btn-delete" :disabled="isUpdating">
-          Delete
-        </button>
-        <button @click="saveEducation" class="btn btn-primary" :disabled="isUpdating">
+        <button type="submit" class="btn btn-submit" :disabled="isUpdating">
           {{ isUpdating ? 'Saving...' : 'Save & Display' }}
         </button>
       </div>
+
+    </form>
+
+    <div v-else>
+      <div class="display-header-actions-outside">
+        <input
+          type="checkbox"
+          :checked="editData.inUse"
+          @change="toggleInUse"
+          class="display-checkbox"
+          title="Include/Exclude from Resume"
+        >
+        <button class="action-btn edit-btn" @click="startEdit">✎</button>
+        <button class="action-btn delete-btn-display" @click="deleteEducation" title="Delete Education">🗑️</button>
+      </div>
+
+      <div class="display-mode-card" :class="{ 'is-not-included': !editData.inUse }">
+        <div class="display-content">
+          <div class="display-header">
+            <h4 class="school-name">{{ props.school || editData.school || 'School Name' }}</h4>
+            <span class="dates">{{ props.startDate || editData.startDate || 'Start' }} – {{ props.currentlyStudying ? 'Present' : (props.endDate || editData.endDate || 'End') }}</span>
+          </div>
+
+          <div class="display-meta">
+            <span class="degree-name">{{ props.degree || editData.degree || 'Degree' }}</span>
+            <span v-if="props.location || editData.location" class="location">({{ props.location || editData.location }})</span>
+          </div>
+
+          <div v-if="props.gpa || editData.gpa" class="gpa-display">GPA: {{ props.gpa || editData.gpa }}</div>
+
+          <div v-if="props.classes || editData.classes" class="classes-display">
+            <strong>Relevant Coursework:</strong> {{ props.classes || editData.classes }}
+          </div>
+
+          <p v-if="!props.school && !props.degree && !editData.school && !editData.degree" class="no-content-message">
+            No education details added. Click ✎ to edit.
+          </p>
+        </div>
+
+        <div v-if="!editData.inUse" class="not-included-overlay">EXCLUDED</div>
+      </div>
     </div>
+
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import axios from 'axios';
 
 const props = defineProps({
@@ -152,8 +179,7 @@ const props = defineProps({
   gpa: { type: String, default: '' },
   classes: { type: String, default: '' },
   inUse: { type: Boolean, default: true },
-  isEditing: { type: Boolean, default: false },
-  type: { type: String, default: 'Education' }
+  isEditing: { type: Boolean, default: false }
 });
 
 const emit = defineEmits(['dataSubmit', 'deleteItem']);
@@ -162,14 +188,98 @@ const isEditing = ref(props.isEditing);
 const isUpdating = ref(false);
 const editData = reactive({});
 
-// Initialize component
-onMounted(() => {
-  console.log('[EducationInfo] Mounted with props:', props);
-  resetEditData();
+// Function to handle real-time updates for live preview
+function updateEducationField(field, value) {
+  editData[field] = value;
 
-  // If this is a new education item, start in edit mode
+  // Emit the updated data immediately for live preview
+  const updatedData = {
+    id: props.id,
+    sectionId: props.sectionId,
+    school: editData.school,
+    degree: editData.degree,
+    location: editData.location,
+    startDate: editData.startDate,
+    endDate: editData.endDate,
+    currentlyStudying: editData.currentlyStudying,
+    gpa: editData.gpa,
+    classes: editData.classes,
+    inUse: editData.inUse,
+    isEditing: true, // Keep editing state
+    sectionType: 'EducationElement' // IMPORTANT: Use EducationElement for ResumePreview compatibility
+  };
+
+  emit('dataSubmit', updatedData);
+}
+
+// Handle checkbox change for currently studying
+function handleCurrentlyStudyingChange(value) {
+  editData.currentlyStudying = value;
+  if (value) {
+    editData.endDate = '';
+  }
+  updateEducationField('currentlyStudying', value);
+}
+
+// Function to toggle inUse state and update live preview
+async function toggleInUse() {
+  const newIncludeState = !editData.inUse;
+
+  try {
+    // Create API-ready data object with updated inUse state
+    const apiData = {
+      id: props.id,
+      type: 'Education',
+      school: editData.school,
+      degree: editData.degree,
+      location: editData.location,
+      start_date: editData.startDate,
+      end_date: editData.currentlyStudying ? '' : editData.endDate,
+      gpa: editData.gpa,
+      classes: editData.classes,
+      inUse: newIncludeState
+    };
+
+    // Make API call if we have a section ID
+    if (props.sectionId) {
+      const response = await axios.put(
+        `/api/v1/section/${props.sectionId}/element/${props.id}`,
+        apiData
+      );
+      console.log('Education inclusion updated via API:', response.data);
+    }
+
+    // Update local state after API success
+    editData.inUse = newIncludeState;
+
+    // Create the UI element data object for immediate live preview
+    const uiData = {
+      id: props.id,
+      sectionId: props.sectionId,
+      school: editData.school,
+      degree: editData.degree,
+      location: editData.location,
+      startDate: editData.startDate,
+      endDate: editData.endDate,
+      currentlyStudying: editData.currentlyStudying,
+      gpa: editData.gpa,
+      classes: editData.classes,
+      inUse: newIncludeState,
+      isEditing: false,
+      sectionType: 'EducationElement' // IMPORTANT: Use EducationElement for ResumePreview compatibility
+    };
+
+    // Emit the updated data to parent component for live preview
+    emit('dataSubmit', uiData);
+  } catch (error) {
+    console.error("Error updating education inclusion state:", error);
+    alert("Failed to update inclusion state. Please try again.");
+  }
+}
+
+onMounted(() => {
+  resetEditData();
   if (!props.school && !props.degree) {
-    console.log('[EducationInfo] New education entry detected, entering edit mode');
     isEditing.value = true;
   }
 });
@@ -183,7 +293,8 @@ function resetEditData() {
     endDate: props.endDate || '',
     currentlyStudying: props.currentlyStudying || false,
     gpa: props.gpa || '',
-    classes: props.classes || ''
+    classes: props.classes || '',
+    inUse: props.inUse
   });
 }
 
@@ -196,6 +307,29 @@ function cancelEdit() {
   resetEditData();
   isEditing.value = false;
 }
+
+// Watch editData for real-time updates to live preview
+watch(() => editData, (newVal) => {
+  // Only emit if we're not in edit mode to avoid conflicts
+  if (!isEditing.value) {
+    const updatedData = {
+      id: props.id,
+      sectionId: props.sectionId,
+      school: newVal.school,
+      degree: newVal.degree,
+      location: newVal.location,
+      startDate: newVal.startDate,
+      endDate: newVal.endDate,
+      currentlyStudying: newVal.currentlyStudying,
+      gpa: newVal.gpa,
+      classes: newVal.classes,
+      inUse: newVal.inUse,
+      isEditing: false,
+      sectionType: 'EducationElement' // IMPORTANT: Use EducationElement for ResumePreview compatibility
+    };
+    emit('dataSubmit', updatedData);
+  }
+}, { deep: true });
 
 async function saveEducation() {
   if (!editData.school || !editData.degree) {
@@ -211,36 +345,32 @@ async function saveEducation() {
       degree: editData.degree,
       location: editData.location,
       start_date: editData.startDate,
-      end_date: editData.currentlyStudying ? 'Present' : editData.endDate,
+      end_date: editData.currentlyStudying ? '' : editData.endDate,
       gpa: editData.gpa,
       classes: editData.classes,
-      inUse: props.inUse
+      inUse: editData.inUse
     };
 
-    // Make API call to update
     await axios.put(`/api/v1/section/${props.sectionId}/element/${props.id}`, apiData);
 
-    // Create the data to emit back to BaseSection
-    const updatedData = {
+    const finalData = {
       id: props.id,
       sectionId: props.sectionId,
       school: editData.school,
       degree: editData.degree,
       location: editData.location,
       startDate: editData.startDate,
-      endDate: editData.currentlyStudying ? 'Present' : editData.endDate,
+      endDate: editData.endDate,
       currentlyStudying: editData.currentlyStudying,
       gpa: editData.gpa,
       classes: editData.classes,
-      inUse: props.inUse,
-      isEditing: false, // Turn off editing
-      sectionType: 'EducationInfo',
-      type: 'Education'
+      inUse: editData.inUse,
+      isEditing: false,
+      sectionType: 'EducationElement' // IMPORTANT: Use EducationElement for ResumePreview compatibility
     };
 
-    emit('dataSubmit', updatedData);
+    emit('dataSubmit', finalData);
     isEditing.value = false;
-
     console.log('[EducationInfo] Education saved successfully');
   } catch (error) {
     console.error('Error saving education:', error);
@@ -267,279 +397,159 @@ async function deleteEducation() {
     isUpdating.value = false;
   }
 }
-
-function formatDateRange(startDate, endDate) {
-  if (!startDate && !endDate) return 'Dates not specified';
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '';
-    const date = new Date(dateStr);
-    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' });
-  };
-
-  const start = formatDate(startDate);
-  const end = endDate === 'Present' ? 'Present' : formatDate(endDate);
-
-  if (start && end) {
-    return `${start} - ${end}`;
-  } else if (start) {
-    return start;
-  } else if (end) {
-    return end;
-  }
-
-  return 'Dates not specified';
-}
 </script>
 
 <style scoped>
-/* Main Card Container */
-.education-card {
-  background: #ffffff;
-  border: 1px solid #e1e5e9;
-  border-radius: 8px;
-  margin-bottom: 20px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.04);
-  transition: all 0.2s ease;
+/* Base card styles */
+.education-item-card {
+  padding: 15px;
+  position: relative;
 }
 
-.education-card:hover {
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
-}
-
-/* Header Section */
-.education-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 20px 24px 16px 24px;
-  border-bottom: 1px solid #f0f2f5;
-  background: #ffffff;
+/* Edit form styles */
+.input-form-container {
+  padding: 20px;
   background-color: hsl(206, 100%, 99%);
-
+  margin: -15px;
+  margin-top: 0px;
 }
 
-.school-title {
-  margin: 0;
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #333;
-    background-color: hsl(206, 100%, 99%);
-
-  line-height: 1.3;
+.form-title {
+  font-size: 1.2em;
+  color: rgb(22, 22, 22);
+  border-bottom: 1px solid #cceeff;
+  padding-bottom: 10px;
+  margin-top: 0;
+  margin-bottom: 15px;
 }
 
-.edit-button {
-  background: #007bff;
-  color: white;
-  border: none;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 400;
-  cursor: pointer;
-  transition: all 0.15s ease-in-out;
+.input-group {
+  margin-bottom: 15px;
 }
 
-.edit-button:hover {
-  background: #0056b3;
-}
-
-/* Display Mode */
-.education-display {
-  padding: 0 24px 24px 24px;
-}
-
-.education-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.degree-field {
-  font-size: 1rem;
-  line-height: 1.4;
-}
-
-.degree {
-  color: #333;
-}
-
-.location-dates {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.875rem;
-  color: #6c757d;
-}
-
-.separator {
-  color: #dee2e6;
-}
-
-.gpa-info {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.875rem;
-}
-
-.gpa-label {
-  color: #6c757d;
-}
-
-.gpa-value {
-  color: #495057;
-}
-
-.classes-info {
-  font-size: 0.875rem;
-  color: #495057;
-  line-height: 1.5;
-}
-
-/* Edit Form Styles - Exact match to personal info form */
-.education-edit-form {
-  padding: 1.5rem;
-  background-color: hsl(206, 100%, 99%);
-}
-
-.form-group {
-  margin-bottom: 1rem;
-}
-
-.form-row {
-  display: flex;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
-
-.form-row .form-group {
-  flex: 1;
-  margin-bottom: 0;
-}
-
-.field-label {
+label {
   display: block;
-  margin-bottom: 0.5rem;
-  color: #495057;
-  font-size: 0.875rem;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #495057;
-  font-size: 0.875rem;
-  cursor: pointer;
-  margin-top: 0.5rem;
-}
-
-.checkbox-label input[type="checkbox"] {
-  transform: scale(1.1);
-  cursor: pointer;
+  font-size: 0.9em;
+  font-weight: 500;
+  color: #555;
+  margin-bottom: 5px;
 }
 
 .required {
   color: #dc3545;
 }
 
-.field-input,
-.field-textarea {
-  display: block;
+.form-input,
+.form-textarea {
   width: 100%;
-  padding: 0.375rem 0.75rem;
-  font-size: 1rem;
-  font-weight: 400;
-  line-height: 1.5;
-  color: #495057;
-  background-color: #fff;
-  background-clip: padding-box;
-  border: 1px solid #ced4da;
-  border-radius: 0.25rem;
-  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
   box-sizing: border-box;
-}
-
-.field-input:focus,
-.field-textarea:focus {
-  color: #495057;
+  font-size: 0.9em;
+  transition: border-color 0.2s;
   background-color: #fff;
-  border-color: #80bdff;
-  outline: 0;
-  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
 }
 
-.field-input::placeholder,
-.field-textarea::placeholder {
-  color: #6c757d;
-  opacity: 1;
-}
-
-.field-textarea {
+.form-textarea {
+  min-height: 80px;
   resize: vertical;
   font-family: inherit;
 }
 
-/* Action Buttons - Matching Personal Info Style */
+.form-input:focus,
+.form-textarea:focus {
+  border-color: #4A90E2;
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(74, 144, 226, 0.2);
+}
+
+/* Layout grids */
+.input-row {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.three-cols {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.two-cols {
+  grid-template-columns: 1fr 1fr;
+}
+
+.grid-spacer {
+  min-height: 10px;
+}
+
+/* Top actions row */
+.top-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  font-size: 0.9em;
+  color: #343a40;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: #495057;
+  cursor: pointer;
+}
+
+.delete-btn {
+  background: none;
+  border: none;
+  color: #adb5bd;
+  font-size: 1.1em;
+  cursor: pointer;
+  padding: 5px;
+  transition: color 0.15s;
+}
+
+.delete-btn:hover {
+  color: #dc3545;
+}
+
+/* Form actions */
 .form-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid #dee2e6;
+  gap: 10px;
+  margin-top: 20px;
 }
 
 .btn {
-  display: inline-block;
-  font-weight: 400;
-  color: #212529;
-  text-align: center;
-  vertical-align: middle;
+  padding: 8px 15px;
+  border-radius: 5px;
   cursor: pointer;
-  background-color: transparent;
-  border: 1px solid transparent;
-  padding: 0.375rem 0.75rem;
-  font-size: 1rem;
-  line-height: 1.5;
-  border-radius: 0.25rem;
-  transition: color 0.15s ease-in-out, background-color 0.15s ease-in-out, border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
-  text-decoration: none;
+  font-size: 0.9em;
+  transition: background-color 0.2s;
 }
 
 .btn-cancel {
-  color: #6c757d;
-  border-color: #6c757d;
+  background-color: #eee;
+  color: #555;
+  border: 1px solid #ccc;
 }
 
 .btn-cancel:hover {
-  color: #545b62;
-  border-color: #545b62;
+  background-color: #ddd;
 }
 
-.btn-delete {
-  color: #dc3545;
-  border-color: #dc3545;
+.btn-submit {
+  background-color: #4A90E2;
+  color: white;
+  border: none;
 }
 
-.btn-delete:hover {
-  color: #fff;
-  background-color: #dc3545;
-  border-color: #dc3545;
-}
-
-.btn-primary {
-  color: #fff;
-  background-color: #007bff;
-  border-color: #007bff;
-}
-
-.btn-primary:hover {
-  color: #fff;
-  background-color: #0069d9;
-  border-color: #0062cc;
+.btn-submit:hover {
+  background-color: #357ABD;
 }
 
 .btn:disabled {
@@ -547,62 +557,126 @@ function formatDateRange(startDate, endDate) {
   cursor: not-allowed;
 }
 
-/* Responsive Design */
-@media (max-width: 768px) {
-  .education-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 1rem;
-  }
-
-  .edit-button {
-    align-self: flex-end;
-  }
-
-  .education-display {
-    padding: 0 1rem 1rem 1rem;
-  }
-
-  .education-edit-form {
-    padding: 1rem;
-  }
-
-  .form-row {
-    flex-direction: column;
-    gap: 0;
-  }
-
-  .form-row .form-group {
-    margin-bottom: 1rem;
-  }
-
-  .form-actions {
-    flex-direction: column-reverse;
-    gap: 0.5rem;
-  }
-
-  .btn {
-    width: 100%;
-  }
-
-  .location-dates {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.25rem;
-  }
-
-  .separator {
-    display: none;
-  }
+/* Display mode styles */
+.display-header-actions-outside {
+  position: absolute;
+  right: -10px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
-@media (max-width: 480px) {
-  .education-header,
-  .education-display,
-  .education-edit-form {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
+.display-checkbox {
+  transform: scale(1.2);
+  cursor: pointer;
+}
+
+.action-btn {
+  background: none;
+  border: none;
+  color: #6c757d;
+  cursor: pointer;
+  font-size: 0.9em;
+  transition: color 0.15s;
+  padding: 2px;
+}
+
+.edit-btn:hover {
+  color: #007bff;
+}
+
+.delete-btn-display:hover {
+  color: #dc3545;
+}
+
+.display-mode-card {
+  border: 1px solid #ced4da;
+  border-radius: 6px;
+  padding: 15px;
+  background-color: #ffffff;
+  position: relative;
+  padding-right: 15px;
+}
+
+.is-not-included {
+  opacity: 0.6;
+}
+
+.display-content {
+  padding-top: 5px;
+}
+
+.display-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.school-name {
+  font-size: 1.1em;
+  font-weight: 600;
+  color: #343a40;
+  margin: 0;
+}
+
+.dates {
+  font-size: 0.9em;
+  font-weight: 400;
+  color: #495057;
+  white-space: nowrap;
+}
+
+.display-meta {
+  display: flex;
+  font-size: 0.95em;
+  color: #495057;
+  margin-bottom: 5px;
+}
+
+.degree-name {
+  font-weight: 500;
+  font-style: italic;
+  margin-right: 5px;
+}
+
+.location {
+  color: #6c757d;
+  font-size: 0.9em;
+}
+
+.gpa-display,
+.classes-display {
+  font-size: 0.9em;
+  color: #495057;
+  line-height: 1.5;
+  margin-bottom: 5px;
+}
+
+.no-content-message {
+  font-style: italic;
+  color: #6c757d;
+  font-size: 0.9em;
+}
+
+.not-included-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.7);
+  color: #dc3545;
+  font-size: 1.2em;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  pointer-events: none;
+  opacity: 0.9;
 }
 </style>

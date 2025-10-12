@@ -10,55 +10,68 @@
       </div>
     </div>
 
-    <!-- Education Section -->
-    <div v-if="educationItems.length > 0" class="resume-section">
-      <h2 class="section-title">Education</h2>
-      <div class="section-line"></div>
-      <div v-for="edu in educationItems.filter(item => item.inUse)" :key="edu.id" class="education-item">
-        <div class="item-header">
-          <span class="institution">{{ edu.school }}</span>
-          <span class="date">{{ edu.startDate || edu.start_date }} -- {{ edu.currentlyStudying ? 'Present' : (edu.endDate || edu.end_date) }}</span>
-        </div>
-        <div class="item-subheader">
-          <span class="degree">{{ edu.degree }}</span>
-          <span v-if="edu.location" class="location">{{ edu.location }}</span>
-        </div>
-        <div v-if="edu.gpa" class="gpa">GPA: {{ edu.gpa }}</div>
-        <div v-if="edu.classes" class="relevant-coursework">
-          <strong>Relevant Coursework:</strong> {{ edu.classes }}
-        </div>
-      </div>
-    </div>
+    <!-- Dynamic Sections - Show header for all sections that are in use -->
+    <div v-for="section in sections" :key="section.id" class="resume-section">
+      <div v-if="section.inUse">
+        <!-- Section Header - Always show for sections in use -->
+        <h2 class="section-title">{{ section.name.toUpperCase() }}</h2>
+        <div class="section-line"></div>
 
-    <!-- Dynamic Sections -->
-    <div v-for="section in sections.filter(s => s.inUse)" :key="section.id" class="resume-section">
-      <h2 class="section-title">{{ section.name }}</h2>
-      <div class="section-line"></div>
-      
-      <!-- Experience Elements -->
-      <div v-if="section.sectionType === 'ExperienceElement'" class="experience-section">
-        <div v-for="exp in section.elements.filter(item => item.inUse)" :key="exp.id" class="experience-item">
-          <div class="item-header">
-            <span class="job-title">{{ exp.title }}</span>
-            <span class="date">{{ exp.startDate }} -- {{ exp.endDate }}</span>
+        <!-- Section Content - Only show if has elements -->
+        <div v-if="section.elements && section.elements.length > 0">
+          <!-- Education Elements -->
+          <div v-if="section.sectionType === 'EducationElement'" class="education-items">
+            <div v-for="education in section.elements.filter(e => e.inUse)" :key="education.id" class="education-item">
+              <div class="item-header">
+                <span class="institution">{{ education.school || 'School' }}</span>
+                <span class="date">
+                  {{ education.startDate ? formatDate(education.startDate) : '' }}
+                  {{ education.startDate && (education.endDate || education.currentlyStudying) ? ' -- ' : '' }}
+                  {{ education.currentlyStudying ? 'Present' : (education.endDate ? formatDate(education.endDate) : '') }}
+                </span>
+              </div>
+              <div class="item-subheader">
+                <span class="degree">{{ education.degree || 'Degree' }}</span>
+                <span v-if="education.location" class="location">{{ education.location }}</span>
+              </div>
+              <div v-if="education.gpa" class="gpa">GPA: {{ education.gpa }}</div>
+              <div v-if="education.classes" class="relevant-coursework">
+                <strong>Relevant Coursework:</strong> {{ education.classes }}
+              </div>
+            </div>
           </div>
-          <div class="item-subheader">
-            <span class="organization">{{ exp.organization }}</span>
-            <span v-if="exp.location" class="location">{{ exp.location }}</span>
-          </div>
-          <ul v-if="exp.descriptions && exp.descriptions.length > 0" class="bullet-points">
-            <li v-for="(desc, index) in exp.descriptions" :key="index">{{ desc }}</li>
-          </ul>
-        </div>
-      </div>
 
-      <!-- List Elements -->
-      <div v-else-if="section.sectionType === 'ListElement'" class="list-section">
-        <div v-for="listItem in section.elements.filter(item => item.inUse)" :key="listItem.id" class="list-item">
-          <div v-if="listItem.categoryName" class="category-header">
-            <strong>{{ listItem.categoryName }}:</strong>
+          <!-- Experience Elements -->
+          <div v-else-if="section.sectionType === 'ExperienceElement'" class="experience-items">
+            <div v-for="exp in section.elements.filter(item => item.inUse)" :key="exp.id" class="experience-item">
+              <div class="item-header">
+                <span class="job-title">{{ exp.title }}</span>
+                <span class="date">{{ formatDate(exp.startDate) }}{{ exp.startDate && exp.endDate ? ' -- ' : '' }}{{ formatDate(exp.endDate) }}</span>
+              </div>
+              <div class="item-subheader">
+                <span class="organization">{{ exp.organization }}</span>
+                <span v-if="exp.location" class="location">{{ exp.location }}</span>
+              </div>
+              <ul v-if="exp.descriptions && exp.descriptions.length > 0 && exp.descriptions.some(desc => desc.trim())" class="bullet-points">
+                <li v-for="(desc, index) in exp.descriptions.filter(d => d.trim())" :key="index">{{ desc }}</li>
+              </ul>
+            </div>
           </div>
-          <div class="list-content">{{ listItem.items }}</div>
+
+          <!-- List Elements -->
+          <div v-else-if="section.sectionType === 'ListElement'" class="list-items">
+            <div v-for="listItem in section.elements.filter(item => item.inUse)" :key="listItem.id" class="list-item">
+              <div v-if="listItem.categoryName" class="category-header">
+                <strong>{{ listItem.categoryName }}:</strong>
+              </div>
+              <div class="list-content">{{ listItem.items }}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Empty section spacing -->
+        <div v-else class="empty-section-spacing">
+          <!-- This maintains proper spacing for empty sections -->
         </div>
       </div>
     </div>
@@ -66,7 +79,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 
 const props = defineProps({
   personalDetails: {
@@ -93,6 +106,36 @@ const contactItems = computed(() => {
   if (props.personalDetails.location) items.push(props.personalDetails.location);
   return items;
 });
+
+// Function to format dates for display
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  if (dateStr === 'Present') return 'Present';
+
+  try {
+    const date = new Date(dateStr);
+    if (isNaN(date.getTime())) return dateStr; // Return original if invalid date
+
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short'
+    });
+  } catch (error) {
+    console.warn('Error formatting date:', dateStr, error);
+    return dateStr;
+  }
+}
+
+// Watch sections for debugging
+watch(() => props.sections, (newSections) => {
+  console.log('[ResumePreview] Sections updated:', newSections);
+  newSections.forEach(section => {
+    console.log(`[ResumePreview] Section "${section.name}" (${section.sectionType}) - InUse: ${section.inUse}, Elements: ${section.elements?.length || 0}`);
+    if (section.sectionType === 'EducationElement') {
+      console.log(`[ResumePreview] Education section "${section.name}" elements:`, section.elements);
+    }
+  });
+}, { deep: true });
 </script>
 
 <style scoped>
@@ -202,10 +245,6 @@ const contactItems = computed(() => {
   font-size: 10pt;
 }
 
-.list-section {
-  margin-bottom: 0.1in;
-}
-
 .list-item {
   margin-bottom: 0.08in;
 }
@@ -220,24 +259,10 @@ const contactItems = computed(() => {
   margin-left: 0.1in;
 }
 
-/* Ensure proper spacing and formatting */
-.item-header .date,
-.item-subheader .location {
-  white-space: nowrap;
-}
-
-.item-header,
-.item-subheader {
-  flex-wrap: wrap;
-  gap: 0.1in;
-}
-
-@media (max-width: 768px) {
-  .item-header,
-  .item-subheader {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+/* Empty section spacing */
+.empty-section-spacing {
+  height: 0.1in;
+  /* Maintains spacing for empty sections */
 }
 
 /* Media query for better responsive design */
@@ -246,13 +271,25 @@ const contactItems = computed(() => {
     padding: 0.5in;
     font-size: 10pt;
   }
-  
+
   .name {
     font-size: 18pt;
   }
-  
+
   .section-title {
     font-size: 11pt;
+  }
+
+  .item-header,
+  .item-subheader {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1in;
+  }
+
+  .item-header .date,
+  .item-subheader .location {
+    white-space: nowrap;
   }
 }
 </style>
