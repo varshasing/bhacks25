@@ -183,3 +183,4 @@ def rank_and_update_store(job_description: str, top_n: int = 3) -> List[str]:
         # else: leave section.inUse unchanged (e.g., Skills, Education)    
 
     return selected_ids
+

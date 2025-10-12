@@ -25,6 +25,7 @@ class ExperienceElement(ElementBase):
     start_date: str
     end_date: str
     descriptions: List[str] = []
+    feedback: Optional[str] = None
 
 class ProjectElement(ElementBase):
     type: str = "Project"
@@ -33,6 +34,7 @@ class ProjectElement(ElementBase):
     end_date: str
     descriptions: List[str] = []
     link: Optional[str] = None
+    feedback: Optional[str] = None
 
 class ListElement(ElementBase):
     type: str = "List"

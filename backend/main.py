@@ -9,6 +9,7 @@ from fastapi import FastAPI, HTTPException
 from gemini import rank_and_update_store
 from scraper.scraper import get_job_description_from_url
 from canned_resume import populate_canned_resume
+from ranking.gemini_feedback import generate_feedback
 
 import os, sys
 
@@ -128,7 +129,7 @@ def generate_ranked_resume(payload: GenerateResumeRequest):
     job_url = payload.job_url
 
     # use this when testing functionality without manually entering resume
-    # populate_canned_resume()
+    populate_canned_resume()
 
     # 1. Scrape job description
     try:
@@ -156,4 +157,24 @@ def generate_ranked_resume(payload: GenerateResumeRequest):
         )
 
     # 3. Return full resume object
+    return STORE.resume
+
+# --------------------------
+# 6. RESUME FEEDBACK (STAR Evaluation)
+# --------------------------
+@app.put("/api/v1/feedback", response_model=Resume)
+def generate_resume_feedback():
+    """
+    Generates per-element and overall feedback using Gemini.
+    Updates each Experience and Project entry with short feedback text,
+    and adds an overall_feedback summary to the resume.
+    """
+    try:
+        overall_feedback = generate_feedback()
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error generating feedback: {str(e)}"
+        )
+
     return STORE.resume
