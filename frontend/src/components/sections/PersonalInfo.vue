@@ -33,17 +33,17 @@
         <div class="input-row two-cols">
           <div class="input-group">
             <label>Website</label>
-            <input type="text" v-model="localPersonalDetails.website" placeholder="Website URL" class="form-input" />
+            <input type="text" v-model="localPersonalDetails.website" placeholder="https://yourwebsite.com" class="form-input" />
           </div>
           <div class="input-group">
             <label>LinkedIn</label>
-            <input type="text" v-model="localPersonalDetails.linkedin" placeholder="LinkedIn URL" class="form-input" />
+            <input type="text" v-model="localPersonalDetails.linkedin" placeholder="https://linkedin.com/in/yourprofile" class="form-input" />
           </div>
         </div>
 
         <div class="input-group">
           <label>Additional Link</label>
-          <input type="text" v-model="localPersonalDetails.link" placeholder="Additional URL (e.g., GitHub Profile)" class="form-input" />
+          <input type="text" v-model="localPersonalDetails.link" placeholder="https://github.com/yourusername" class="form-input" />
         </div>
 
         <div class="form-actions">
@@ -125,6 +125,11 @@ watch(() => props.modelValue, (newVal) => {
   if (newVal) {
     localPersonalDetails.value = { ...newVal }
   }
+}, { deep: true })
+
+// Watch for changes in local state and emit them immediately for live updates
+watch(localPersonalDetails, (newVal) => {
+  emit('update:modelValue', { ...newVal })
 }, { deep: true })
 
 // Determine if this is a new record that should start in edit mode
