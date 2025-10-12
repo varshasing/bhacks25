@@ -1,11 +1,11 @@
 <template>
   <div id="app">
-    <nav class="main-nav">
+    <nav class="main-nav" v-if="showNav">
       <div class="nav-brand">
-        <h2>Resume Builder</h2>
+        <h2>LaunchPad</h2>
       </div>
       <div class="nav-links">
-        <router-link to="/" class="nav-link" :class="{ active: $route.path === '/' }">
+        <router-link to="/builder" class="nav-link" :class="{ active: $route.path === '/builder' }">
           Resume Builder
         </router-link>
         <router-link to="/latex" class="nav-link" :class="{ active: $route.path === '/latex' }">
@@ -13,14 +13,18 @@
         </router-link>
       </div>
     </nav>
-    <main class="main-content">
+    <main class="main-content" :class="{ 'no-nav': !showNav }">
       <router-view />
     </main>
   </div>
 </template>
 
 <script setup>
-// This component acts as the main layout
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
+const showNav = computed(() => route.path !== '/')
 </script>
 
 <style>
@@ -89,6 +93,10 @@ body {
 .main-content {
   flex: 1;
   min-height: calc(100vh - 60px);
+}
+
+.main-content.no-nav {
+  min-height: 100vh;
 }
 
 /* Responsive navigation */
