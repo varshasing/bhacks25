@@ -4,6 +4,8 @@ import BaseSection from './components/BaseSection.vue';
 import PersonalInfo from './components/sections/PersonalInfo.vue';
 import EducationInfo from './components/sections/EducationInfo.vue';
 import { parseResumeData, extractEducationElements } from './utils/resumeParser.js';
+import axios from 'axios';
+
 
 // Initialize state for personal details
 const personalDetails = ref({
@@ -35,10 +37,10 @@ const sectionOptions = [
 ];
 
 // Function to load resume data from API
-function loadResumeData() {
+async function loadResumeData() {
   // Sample API response
-  
-  };
+
+  const apiResponse = await axios.get('http://localhost:8000/api/v1/resume').then(res => res.data);
 
   // Parse the API data
   const parsedData = parseResumeData(apiResponse);
