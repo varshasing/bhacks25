@@ -8,7 +8,7 @@ import EducationInfo from './components/sections/EducationInfo.vue';
 // State Management
 const sections = ref([{
   id: 1,
-  "name": "Experiencesd",
+  "name": "Experiences",
   "elements": [{
     "id": 101,
     "sectionType": "ExperienceElement",
