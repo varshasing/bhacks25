@@ -1,7 +1,8 @@
-from fastapi import FastAPI, HTTPException, status
+from fastapi import FastAPI, HTTPException, status, Response
 from typing import Dict, Union, Any
 from store import STORE
 from models import Resume, Section, Element, InfoElement, ElementBase
+from latex import compile_latex_to_pdf
 
 # Initialize the FastAPI application
 app = FastAPI(title="Launchpad Backend")
@@ -94,3 +95,14 @@ def delete_element(section_id: str, element_id: str):
         raise e
         
     return {"message": "Element deleted successfully."}
+
+# -------------------------------------------------------------
+# 5. LATEX/PDF OPERATIONS
+# -------------------------------------------------------------
+
+@app.post("/api/v1/generate-pdf", tags=["PDF Generation"], response_class=Response)
+def generate_pdf(latex_code: str):
+    """
+    Takes LaTeX code as a string, compiles it to a PDF, and returns the PDF binary.
+    """
+    return compile_latex_to_pdf(latex_code)
