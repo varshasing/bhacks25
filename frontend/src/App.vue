@@ -4,10 +4,8 @@ import BaseSection from './components/BaseSection.vue';
 import PersonalInfo from './components/sections/PersonalInfo.vue';
 import EducationInfo from './components/sections/EducationInfo.vue';
 import { parseResumeData, extractEducationElements } from './utils/resumeParser.js';
-import axios from 'axios';
 
-
-// Initialize state for personal details
+// Initialize state
 const personalDetails = ref({
   name: '',
   phone: '',
@@ -19,7 +17,6 @@ const personalDetails = ref({
   inUse: true
 });
 
-// Initialize state for sections and education
 const sections = ref([]);
 const educationItems = ref([]);
 const isFormOpen = ref(false);
@@ -27,22 +24,87 @@ const isFormOpen = ref(false);
 // New section form state
 const newSection = ref({
   name: '',
-  descriptions: 'list',
+  descriptions: 'ListElement',
 });
 
-// Options for the section dropdown
+// Options for the Dropdown Selector (Must match the expected BaseSection 'sectionType' prop)
 const sectionOptions = [
   { descriptions: 'ListElement', label: 'Simple List/Skills' },
   { descriptions: 'ExperienceElement', label: 'Work/Project Experience' },
 ];
 
-// Function to load resume data from API
-async function loadResumeData() {
-  // Sample API response
+// Function to load and parse resume data from API
+function loadResumeData() {
+  // This would typically be a fetch call to your API
+  // For now, we'll use a sample response
+  const apiResponse = {
+    "sections": {
+      "98a267c1-5c42-4a0e-9db4-c03a0978985f": {
+        "id": "98a267c1-5c42-4a0e-9db4-c03a0978985f",
+        "name": "Education",
+        "inUse": true,
+        "elements": {
+          "5d9258be-58af-4da8-90ec-8e05a6b44312": {
+            "id": "5d9258be-58af-4da8-90ec-8e05a6b44312",
+            "inUse": true,
+            "type": "Education",
+            "school": "Example University",
+            "degree": "Bachelor of Science in Computer Science",
+            "gpa": "3.8/4.0",
+            "location": "San Francisco, CA",
+            "start_date": "2018",
+            "end_date": "2022",
+            "classes": "Data Structures, Algorithms, Operating Systems"
+          }
+        }
+      },
+      "abcdef12-3456-7890-abcd-ef1234567890": {
+        "id": "abcdef12-3456-7890-abcd-ef1234567890",
+        "name": "Experience",
+        "inUse": true,
+        "elements": {
+          "12345678-9abc-def0-1234-56789abcdef0": {
+            "id": "12345678-9abc-def0-1234-56789abcdef0",
+            "inUse": true,
+            "type": "Experience",
+            "title": "Software Engineer Intern",
+            "organization": "Tech Company",
+            "location": "Remote",
+            "startDate": "May 2021",
+            "endDate": "August 2021",
+            "descriptions": ["Worked on feature development"],
+            "sectionType": "ExperienceElement"
+          }
+        }
+      },
+      "skills123-4567-8901-abcd-ef1234567890": {
+        "id": "skills123-4567-8901-abcd-ef1234567890",
+        "name": "Skills",
+        "inUse": true,
+        "elements": {
+          "skills001-9abc-def0-1234-56789abcdef0": {
+            "id": "skills001-9abc-def0-1234-56789abcdef0",
+            "inUse": true,
+            "type": "List",
+            "categoryName": "Programming Languages",
+            "items": "JavaScript, Python, Java, C++",
+            "sectionType": "ListElement"
+          }
+        }
+      }
+    },
+    "personal_details": {
+      "name": "Jane Doe",
+      "phone": "(555) 555-1234",
+      "email": "jane.doe@example.com",
+      "location": "New York, NY",
+      "linkedin": "linkedin.com/in/janedoe",
+      "website": "janedoe.dev",
+      "link": "github.com/janedoe"
+    }
+  };
 
-  const apiResponse = await axios.get('http://localhost:8000/api/v1/resume').then(res => res.data);
-
-  // Parse the API data
+  // Parse the API data using our utility
   const parsedData = parseResumeData(apiResponse);
 
   // Update personal details
@@ -52,31 +114,30 @@ async function loadResumeData() {
   const extractedEducation = extractEducationElements(parsedData.sections);
   educationItems.value = extractedEducation;
 
-  // Process sections
+  // Filter out sections that are now empty after extracting education elements
   const filteredSections = parsedData.sections
     .map(section => {
       // For each section, filter out education elements
-      const updatedSection = {
+      return {
         ...section,
         elements: section.elements.filter(element =>
           !element.school && element.type !== 'Education'
         )
       };
-
-      // Add sectionType if section is for experiences
-      if (section.name.toLowerCase().includes('experience')) {
-        updatedSection.sectionType = 'ExperienceElement';
-      }
-
-      return updatedSection;
     })
     .filter(section => section.elements.length > 0);
 
   // Update sections state
   sections.value = filteredSections;
+
+  console.log('Resume data loaded:', {
+    personalDetails: personalDetails.value,
+    educationItems: educationItems.value,
+    sections: sections.value
+  });
 }
 
-// Load data on component mount
+// Load data when component mounts
 onMounted(() => {
   loadResumeData();
 });
@@ -84,19 +145,23 @@ onMounted(() => {
 // Event handlers for personal info
 function handlePersonalInfoUpdate(updatedInfo) {
   console.log('Personal info updated:', updatedInfo);
+  // Updates happen automatically via v-model
 }
 
 // Event handlers for education items
 function handleEducationAdd(newItem) {
   console.log('Education item added:', newItem);
+  // Updates already happen automatically via v-model
 }
 
 function handleEducationEdit(editedItem) {
   console.log('Education item edited:', editedItem);
+  // Updates already happen automatically via v-model
 }
 
 function handleEducationDelete(itemId) {
   console.log('Education item deleted:', itemId);
+  // Updates already happen automatically via v-model
 }
 
 // Section form handlers
@@ -136,23 +201,12 @@ function cancelForm() {
   <div class="page-container">
     <div class="sections-list-wrapper">
       <!-- Personal Info Component -->
-      <PersonalInfo
-        v-model="personalDetails"
-        title="Personal Information"
-        @update:modelValue="handlePersonalInfoUpdate"
-      />
+      <PersonalInfo v-model="personalDetails" title="Personal Information"
+        @update:modelValue="handlePersonalInfoUpdate" />
 
       <!-- Education Component with fixed configuration -->
-      <EducationInfo
-        v-model="educationItems"
-        sectionName="Education"
-        itemName="Education"
-        :startInEditMode="true"
-        :requireLocation="true"
-        @add="handleEducationAdd"
-        @edit="handleEducationEdit"
-        @delete="handleEducationDelete"
-      />
+      <EducationInfo v-model="educationItems" sectionName="Education" itemName="Education" :startInEditMode="true"
+        :requireLocation="true" @add="handleEducationAdd" @edit="handleEducationEdit" @delete="handleEducationDelete" />
 
       <!-- Other Sections -->
       <template v-if="sections.length === 0">
@@ -163,12 +217,8 @@ function cancelForm() {
 
       <div v-else class="section-items">
         <div v-for="section in sections" :key="section.id" class="section-wrapper">
-          <BaseSection
-            :name="section.name"
-            :sectionType="section.sectionType"
-            :elements="section.elements"
-            :inUse="section.inUse"
-          />
+          <BaseSection :name="section.name" :sectionType="section.sectionType" :elements="section.elements"
+            :inUse="section.inUse" />
         </div>
       </div>
     </div>
@@ -179,24 +229,14 @@ function cancelForm() {
 
       <div class="input-group">
         <label for="section-descriptions-display">Section Type:</label>
-        <input
-          type="text"
-          :value="sectionOptions.find(opt => opt.descriptions === newSection.descriptions)?.label"
-          class="form-input"
-          disabled
-        >
+        <input type="text" :value="sectionOptions.find(opt => opt.descriptions === newSection.descriptions)?.label"
+          class="form-input" disabled>
       </div>
 
       <div class="input-group">
         <label for="section-name-input">Section Name:</label>
-        <input
-          id="section-name-input"
-          type="text"
-          v-model="newSection.name"
-          @keyup.enter="addSection"
-          placeholder="e.g., Experience, Projects, Skills"
-          class="form-input"
-        />
+        <input id="section-name-input" type="text" v-model="newSection.name" @keyup.enter="addSection"
+          placeholder="e.g., Experience, Projects, Skills" class="form-input" />
       </div>
 
       <div class="form-actions">
